@@ -1,23 +1,218 @@
 <!doctype html>
-<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mikrofon denemesi</title>
-<style>body{font-family:system-ui;max-width:480px;margin:40px auto;padding:0 16px;background:#eef2f1;color:#14302c}
-.kutu{display:flex;border:1px solid #cdd9d7;border-radius:8px;background:#fff}
-input{flex:1;border:0;background:none;font-size:18px;padding:14px;min-width:0}
-button{border:0;background:none;font-size:22px;padding:0 14px;cursor:pointer}
-button.acik{background:#ffd9d0;border-radius:8px}p{font-weight:600}</style>
-<h2>Mikrofon denemesi</h2>
-<div class="kutu"><input id="ad" placeholder="Ad soyad"><button id="m" aria-label="Mikrofon">🎤</button></div>
-<p id="durum">Mikrofona basıp bir isim söyleyin.</p>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Klinik takip</title>
+<style>
+body{margin:0;background:#eef3f2;color:#14302e;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+*{box-sizing:border-box}
+input,select,button{font:inherit;min-height:44px;border:1px solid #cddbd8;border-radius:8px;padding:8px 12px;background:#fff;color:#14302e;max-width:100%}
+button{cursor:pointer}
+.go{background:#0f6b62;color:#fff;border-color:#0f6b62}
+.form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #cddbd8;padding:10px}
+.row input{width:110px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+#msg{color:#a5400f;font-weight:600}
+.kaydir{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #cddbd8;padding:6px 8px;text-align:left;white-space:nowrap}th{background:#dce9e7}td input{width:90px}
+.ad{border:0;background:none;padding:0;min-height:32px;font-weight:700;text-decoration:underline;color:inherit}.uyari{background:#fff3e0;border:1px solid #e0a060;border-radius:8px;padding:10px;margin:8px 0}
+.mk{position:relative;display:inline-flex;min-width:0}.mk input{flex:1;width:100%;padding-right:44px}.mk .mik{position:absolute;right:2px;top:2px;bottom:2px;width:40px;min-height:0;border:0;background:none;padding:0}.mk .mik.acik{background:#ffd9d0}
+</style></head>
+<body><main>
+<h1>Klinik takip</h1>
+<div id="msg" role="alert"></div>
+<div id="view"></div>
+</main>
 <script>
-const S=window.SpeechRecognition||window.webkitSpeechRecognition,yaz=t=>durum.textContent=t;
-m.onclick=()=>{
- if(!S)return yaz('Bu tarayıcı sesle yazmayı desteklemiyor.');
- const r=new S();r.lang='tr-TR';
- r.onstart=()=>{m.className='acik';yaz('Dinliyorum…')};
- r.onresult=e=>{ad.value=e.results[0][0].transcript;yaz('Çalıştı. Duyulan: '+ad.value)};
- r.onerror=e=>yaz('Olmadı: '+e.error);
- r.onend=()=>{m.className='';if(durum.textContent==='Dinliyorum…')yaz('Ses duyulmadı, tekrar deneyin.')};
- r.start();
+const API='https://script.google.com/macros/s/AKfycbyANpIo9LjKwt3U0dr8mPPPqaNFeBaYDoAnfrJNsfbcSXbLL-8OgjST0Y_5Xl1nBbbO/exec';
+let key='',D=null,tab='gun',ay='',busy=false;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const tl=n=>Number(n).toLocaleString('tr-TR')+' TL';
+const msg=t=>{$('#msg').innerHTML=t;if(t)scrollTo(0,0)};
+function call(fn,args,done){
+ if(busy)return;busy=true;bekle(true);
+ const bitti=()=>{busy=false;bekle(false)};
+ fetch(API,{method:'POST',body:JSON.stringify({fn,args})}).then(x=>x.json()).then(y=>{
+  bitti();
+  if(y.hata===undefined)return done(y.r);
+  if(y.hata.includes('OTURUM')){login();msg('Oturum kapandı, tekrar girin.')}else msg(esc(y.hata));
+ },()=>{bitti();msg('Bağlantı sorunu. Yenile düğmesiyle işlemin kaydedilip kaydedilmediğini kontrol edin.')});
+}
+function bekle(a){let b=$('#bekle');if(!b){b=document.createElement('div');b.id='bekle';b.textContent='Bekleyin…';b.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14302e;color:#fff;padding:12px 24px;border-radius:8px';document.body.appendChild(b)}b.hidden=!a}
+let gunSec='';
+const load=()=>call('veri',[key,ay,gunSec],r=>{D=r;render()});
+const act=(fn,...a)=>{msg('');call(fn,[key,...a],load)};
+function login(){key='';D=null;gunSec='';$('#view').innerHTML='<form class="form" data-f="login"><input name="s" type="password" placeholder="Şifre" required><button class="go">Giriş yap</button></form>'}
+
+const fold=s=>s.trim().toLocaleUpperCase('tr-TR').replace(/[İÇĞÖŞÜ]/g,c=>({'İ':'I','Ç':'C','Ğ':'G','Ö':'O','Ş':'S','Ü':'U'}[c])).replace(/\s+/g,'');
+const base=s=>fold(s).replace(/\d+|[()]/g,'');
+function dist(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+/* İsim net değilse seçenek gösterir ve null döner. */
+function name(form){
+ if(form.dataset.pick){const x=form.dataset.pick;delete form.dataset.pick;return x}
+ const t=form.ad.value.trim().replace(/\s+/g,' ').toLocaleUpperCase('tr-TR'),all=Object.keys(D.isimler);
+ const near=all.filter(x=>dist(base(x),base(t))<=1),same=near.filter(x=>fold(x)===fold(t));
+ if(!near.length)return t;
+ if(near.length===1&&same.length&&D.isimler[same[0]]&&Date.now()-new Date(D.isimler[same[0]])<180*864e5)return same[0];
+ let yeni=t;for(let n=2;all.some(x=>fold(x)===fold(yeni));n++)yeni=t+' '+n;
+ msg('Benzer kayıt var. Aynı kişi mi?<br>'+near.map(x=>`<button data-pick="${esc(x)}" data-form="${form.dataset.f}">Aynı kişi: ${esc(x)}</button>`).join(' ')+` <button data-pick="${esc(yeni)}" data-form="${form.dataset.f}">Farklı kişi: ${esc(yeni)}</button>`);
+ return null;
+}
+const field=(t,n,type='text',x='required')=>`<input name="${n}" type="${type}" placeholder="${t}" aria-label="${t}" ${x}>`;
+const who=()=>field('Ad soyad','ad','text','required list="names"');
+const jobs=()=>'<select name="islem" aria-label="İşlem">'+D.islemler.map(i=>'<option>'+esc(i)+'</option>').join('')+'</select>';
+const own=()=>D.rol==='yonetici';
+let ara='';
+const satir=(sol,sag)=>`<div class="row"><div>${sol}</div><div>${sag}</div></div>`;
+const sil=(tur,id)=>`<button data-tur="${tur}" data-id="${id}">Sil</button>`;
+function paketler(){
+ const g={};D.paketler.filter(p=>fold(p.ad).includes(fold(ara))).forEach(p=>(g[p.ad]=g[p.ad]||[]).push(p));
+ return Object.entries(g).map(([ad,l])=>`<h3>${kisi(ad)}: toplam ${l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)} seans kaldı</h3>`+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
+  `<button class="go" data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}">Geldi</button> <button data-duzelt="${p.id}">Düzelt</button> ${sil('paketSil',p.id)}`)).join('')).join('')||'<p>Paket bulunamadı.</p>';
+}
+const views={
+ gun:()=>gunGorunum(),
+ seans:()=>`<input id="ara" placeholder="Hasta ara" aria-label="Hasta ara" value="${esc(ara)}"><div id="liste">${paketler()}</div>
+  <h2>Yeni paket</h2><form class="form" data-f="paket">${who()}${jobs()}${field('Toplam seans','toplam','number','required min="1"')}${field('Daha önce yapılan','yapilan','number','min="0"')}<button class="go">Paketi ekle</button></form>`,
+ para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>Aylık</h2>`+
+  [['Gelir',tl(o.gelir)],['Gider',tl(o.gider)+y(o.gider)],['Kira',tl(o.kira)+y(o.kira)],['Kâr',tl(kar)+y(kar)],['Kâr (kira düşülmüş)',tl(kar-o.kira)+y(kar-o.kira)]].map(([a,b])=>satir(a,`<b>${b}</b>`)).join('')+
+  '<h2>Günlük gelir ve gider</h2>'+Object.keys(D.gunler).sort().map(t=>satir(t,`Gelir ${tl(D.gunler[t].gelir)}, gider ${tl(D.gunler[t].gider)}`)).join('')+
+  '<h2>Detay</h2>'+D.detay.map(k=>satir(`<b>${esc(k.ad)}</b><br>${k.tarih}, ${esc(k.islem)}`,`Ücret ${tl(k.ucret)}, alınan ${tl(k.alinan)}, kalan ${tl(k.ucret-k.alinan)} ${sil('kayitSil',k.id)}`)).join('')+
+  '<h2>Kalan ödemeler</h2>'+D.borclar.map(b=>satir(`<b>${esc(b.ad)}</b><br>${b.tarih}: ${tl(b.kalan)}`,`<input type="number" min="0" id="a${b.id}" value="${b.kalan}"> <button data-odeme="${b.id}">Ödeme ekle</button>`)).join('')+
+  '<h2>Alınan ödemeler</h2>'+D.odemeler.map(t=>satir(`${t.tarih} ${esc(t.ad)}`,`<b>${tl(t.tutar)}</b> ${sil('odemeSil',t.id)}`)).join('')+
+  `<h2>Gider ekle</h2><form class="form" data-f="gider">${field('Gider kalemi','kalem')}${field('Tutar','tutar','number','required min="0"')}<button class="go">Gideri kaydet</button></form>`+D.giderler.map(g=>satir(`${g.tarih} ${esc(g.kalem)}`,`<b>${tl(g.tutar)}</b> ${sil('giderSil',g.id)}`)).join('')+
+  `<h2>Bu ayın kirası</h2><form class="form" data-f="kira">${field('Kira','tutar','number','required min="0"')}<button class="go">Kirayı kaydet</button></form>
+  <h2>Şifre değiştir</h2><form class="form" data-f="sifre"><select name="rol"><option value="sekreter">Sekreter</option><option value="yonetici">Yönetici</option></select>${field('Yeni şifre (en az 10 karakter)','yeni','password','required minlength="10"')}<button class="go">Şifreyi değiştir</button></form>`},
+ hizmet:()=>'<h2>Hizmetler</h2>'+D.islemler.map(i=>satir(esc(i),sil('islemSil',esc(i)))).join('')+'<form class="form" data-f="islem">'+field('Yeni hizmet adı','ad')+'<button class="go">Hizmet ekle</button></form>',
+ log:()=>'<h2>Son hareketler</h2>'+(D.hareketler.map(h=>satir(esc(h.eylem),`${h.zaman}, ${h.kim==='yonetici'?'Yönetici':'Sekreter'}`)).join('')||'<p>Henüz hareket yok.</p>')
 };
-</script></html>
+document.addEventListener('input',e=>{if(e.target.id==='ara'){ara=e.target.value;$('#liste').innerHTML=paketler()}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tur){if(b.textContent==='Sil')b.textContent='Eminim, sil';else act(d.tur,d.id)}
+ if(d.duzelt){const p=D.paketler.find(x=>x.id===d.duzelt);b.parentElement.innerHTML=`Alınan <input type="number" id="t${p.id}" value="${p.toplam}"> Yapılan <input type="number" id="y${p.id}" value="${p.yapilan}"> <button class="go" data-yaz="${p.id}">Kaydet</button>`}
+ if(d.yaz)act('paketDuzelt',d.yaz,$('#t'+CSS.escape(d.yaz)).value,$('#y'+CSS.escape(d.yaz)).value);
+});
+function render(){
+ const tabs=[['gun','Günlük liste'],['seans','Seanslar']];if(own())tabs.push(['para','Muhasebe'],['hizmet','Hizmetler']);tabs.push(['log','Hareketler']);
+ $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button></nav>'+
+ `<datalist id="names">${Object.keys(D.isimler).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`+views[tab]();
+}
+document.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
+ if(f.dataset.f==='login')return call('giris',[v.s],r=>{key=r.anahtar;tab='gun';msg('');load()});
+ if(f.dataset.f==='kayit'||f.dataset.f==='paket'){const ad=name(f);if(ad===null)return;return act(f.dataset.f+'Ekle',{...v,ad})}
+ if(f.dataset.f==='gider')act('giderEkle',v);
+ if(f.dataset.f==='kira')act('kiraYaz',D.ozet.ay,v.tutar);
+ if(f.dataset.f==='sifre')call('sifreDegistir',[key,v.rol,v.yeni],()=>{if(v.rol==='yonetici')login();msg('Şifre değişti.');f.reset()});
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab){tab=d.tab;msg('');render()}
+ if(d.yenile)load();
+ if(d.cikis){msg('');login()}
+ if(d.pick){const f=$(`form[data-f="${d.form}"]`);f.dataset.pick=d.pick;msg('');f.requestSubmit()}
+ if(d.ad)act('kayitEkle',{ad:d.ad,islem:d.islem,aciklama:''});
+ if(d.ucret)act('ucretYaz',d.ucret,$('#u'+CSS.escape(d.ucret)).value);
+ if(d.odeme){const v=$('#a'+CSS.escape(d.odeme)).value;if(v>0)act('tahsilatEkle',d.odeme,v)}
+});
+document.addEventListener('change',e=>{if(e.target.id==='ay'&&e.target.value){ay=e.target.value;load()}});
+document.addEventListener('submit',e=>{if(e.target.dataset.f==='islem')act('islemEkle',e.target.ad.value)});
+function gunGorunum(){
+ const s=D.secili,bugunMu=s===D.gun,tr=t=>t.split('-').reverse().join('.');
+ let h='<p><label>Gün <input type="date" id="gun" value="'+s+'" max="'+D.gun+'"></label></p>';
+ if(bugunMu||own())h+='<form class="form" data-f="kayit">'+who()+jobs()+field('Açıklama','aciklama','text','')+(own()?field('Tarih','tarih','date','value="'+s+'" max="'+D.gun+'"'):'')+'<button type="button" data-mik="1">🎤 Söyle</button><button class="go">Kaydet</button></form>';
+ else h+='<p>Yeni kayıt için günü bugüne getirin.</p>';
+ h+='<h2>'+tr(s)+': '+D.bugun.length+' kayıt</h2>';
+ if(!D.bugun.length)return h+'<p>Bu günde kayıt yok.</p>'+ozet()+uyari();
+ const bas=['Sıra','Tarih','Ad soyad','İşlem','Açıklama'].concat(own()?['Ücret','Alınan','Kalan','Yeni ödeme']:[],['']);
+ return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+(k.paketId?' (seans düştü)':'')+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+tl(k.ucret-k.alinan)+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'<td>'+(bugunMu||own()?sil('kayitSil',k.id):'')+'</td></tr>').join('')+'</table></div>'+ozet()+uyari();
+}
+function dinle(f){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,olmadi='Mikrofon burada açılamadı. Ad kutusuna dokunup klavyedeki mikrofonu kullanın.';
+ if(!R)return msg(olmadi);
+ const r=new R();r.lang='tr-TR';
+ r.onresult=e=>doldur(f,e.results[0][0].transcript);
+ r.onerror=e=>msg(e.error==='no-speech'?'Ses duyulmadı, tekrar deneyin.':olmadi);
+ msg('Dinliyorum… Örnek: Ayşe Örnek manuel terapi');
+ try{r.start()}catch(e){msg(olmadi)}
+}
+function doldur(f,metin){
+ const buyuk=x=>x.toLocaleUpperCase('tr-TR').replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
+ let t=buyuk(metin),not='';
+ const n=t.indexOf('AÇIKLAMA');if(n>=0){not=t.slice(n+8).trim();t=t.slice(0,n).trim()}
+ const is=[...D.islemler].sort((a,b)=>b.length-a.length).find(i=>(' '+t+' ').includes(' '+i+' '));
+ if(is){const p=(' '+t+' ').split(' '+is+' ');t=p[0].trim();not=(p.slice(1).join(' ').trim()+' '+not).trim();f.islem.value=is}
+ f.ad.value=t;f.aciklama.value=not;
+ msg(is?'Kontrol edip Kaydet düğmesine basın.':'İşlemi listeden seçip Kaydet düğmesine basın.');
+}
+document.addEventListener('change',e=>{if(e.target.id==='gun'&&e.target.value){gunSec=e.target.value===D.gun?'':e.target.value;load()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.mik)dinle(b.form)});
+const kisi=ad=>'<button class="ad" data-kisi="'+esc(ad)+'">'+esc(ad)+'</button>';
+const trh=t=>t.split('-').reverse().join('.');
+let K=null;
+function uyari(){
+ if(!D.uyari.length)return'';
+ return '<div class="uyari"><b>Biten ve bitmek üzere olan paketler</b>'+D.uyari.map(p=>'<div>'+kisi(p.ad)+' '+esc(p.islem)+': '+(p.toplam-p.yapilan>0?(p.toplam-p.yapilan)+' seans kaldı':'paket bitti')+'</div>').join('')+'</div>';
+}
+function ozet(){
+ const gelen=D.bugun.filter(k=>!/^\d+ seans paketi$/.test(k.aciklama)),say={};
+ gelen.forEach(k=>say[k.islem]=(say[k.islem]||0)+1);
+ return '<p><b>Gün sonu: '+new Set(gelen.map(k=>k.ad)).size+' kişi, '+gelen.length+' işlem</b>'+Object.entries(say).map(([i,n])=>'<br>'+esc(i)+': '+n).join('')+'</p>'+
+  '<p><button data-indir="gun">Bu günü Excel için indir</button> '+(own()?'<button data-indir="tum">Tüm verileri indir</button>':'')+'</p>';
+}
+views.kisi=()=>'<p><button data-tab="gun">← Günlük liste</button></p><h2>'+esc(K.ad)+'</h2>'+
+ K.paketler.map(p=>satir('<b>'+esc(p.islem)+'</b>','Alınan '+p.toplam+', yapılan '+p.yapilan+', kalan '+(p.toplam-p.yapilan))).join('')+
+ '<h2>Geçmiş: '+K.kayitlar.length+' kayıt</h2><div class="kaydir"><table><tr><th>Tarih</th><th>Gün</th><th>İşlem</th><th>Açıklama</th>'+(own()?'<th>Ücret</th><th>Alınan</th>':'')+'</tr>'+
+ K.kayitlar.map(k=>'<tr><td>'+trh(k.tarih)+'</td><td>'+new Date(k.tarih+'T12:00').toLocaleDateString('tr-TR',{weekday:'long'})+'</td><td>'+esc(k.islem)+(k.paketId?' (seans düştü)':'')+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td>'+tl(k.ucret)+'</td><td>'+tl(k.alinan)+'</td>':'')+'</tr>').join('')+'</table></div>';
+function indir(ad,satirlar){
+ const huc=v=>{let s=String(v==null?'':v);if(/^[=+@\-]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+satirlar.map(r=>r.map(huc).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ a.download=ad;document.body.appendChild(a);a.click();a.remove();
+}
+function gunIndir(){
+ const p=own();
+ indir('gunluk-'+D.secili+'.csv',[['Sıra','Tarih','Ad soyad','İşlem','Açıklama'].concat(p?['Ücret','Alınan','Kalan']:[])].concat(D.bugun.map((k,i)=>[i+1,trh(k.tarih),k.ad,k.islem,k.aciklama].concat(p?[k.ucret,k.alinan,k.ucret-k.alinan]:[]))));
+}
+function tumIndir(y){
+ indir('klinik-yedek-'+y.gun+'.csv',[['GÜNLÜK KAYITLAR'],['Tarih','Ad soyad','İşlem','Açıklama','Ücret','Alınan','Kalan']]
+  .concat(y.kayitlar.map(k=>[trh(k.tarih),k.ad,k.islem,k.aciklama,k.ucret,k.alinan,k.ucret-k.alinan]),
+  [[],['SEANS PAKETLERİ'],['Ad soyad','İşlem','Alınan','Yapılan','Kalan']],y.paketler.map(p=>[p.ad,p.islem,p.toplam,p.yapilan,p.toplam-p.yapilan]),
+  [[],['ÖDEMELER'],['Tarih','Ad soyad','Tutar']],y.odemeler.map(t=>[trh(t.tarih),t.ad,t.tutar]),
+  [[],['GİDERLER'],['Tarih','Kalem','Tutar']],y.giderler.map(g=>[trh(g.tarih),g.kalem,g.tutar]),
+  [[],['KİRA'],['Ay','Tutar']],y.kira.map(k=>[k.ay,k.tutar])));
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.kisi)call('gecmis',[key,d.kisi],r=>{K=r;tab='kisi';msg('');render();scrollTo(0,0)});
+ if(d.indir==='gun')gunIndir();
+ if(d.indir==='tum')call('yedek',[key],tumIndir);
+});
+/* Yazı ve sayı kutularına küçük mikrofon ekler (tablo içindekiler hariç). */
+function mikEkle(){
+ document.querySelectorAll('#view input').forEach(i=>{
+  if(!['text','number'].includes(i.type)||i.closest('table,.mk,.row'))return;
+  const k=document.createElement('span'),b=document.createElement('button');
+  k.className='mk';b.type='button';b.className='mik';b.dataset.ses='1';b.textContent='🎤';b.setAttribute('aria-label','Sesle yaz: '+(i.placeholder||''));
+  i.before(k);k.append(i,b);
+ });
+}
+new MutationObserver(mikEkle).observe($('#view'),{childList:true,subtree:true});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-ses]');if(!b)return;
+ const i=b.previousElementSibling,R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R)return msg('Bu tarayıcı sesle yazmayı desteklemiyor.');
+ const r=new R();r.lang='tr-TR';
+ r.onstart=()=>b.classList.add('acik');r.onend=()=>b.classList.remove('acik');
+ r.onresult=ev=>{
+  let t=ev.results[0][0].transcript.trim().replace(/[.!?]+$/,'');
+  if(i.type==='number'){t=t.replace(/[^0-9]/g,'');if(!t)return msg('Sayı anlaşılamadı, tekrar söyleyin.')}
+  i.value=t;i.dispatchEvent(new Event('input',{bubbles:true}));msg('');
+ };
+ r.onerror=ev=>msg(ev.error==='no-speech'?'Ses duyulmadı, tekrar deneyin.':ev.error==='not-allowed'?'Mikrofon izni verilmedi. Adres çubuğundaki simgeden izin verin.':'Mikrofon açılamadı.');
+ try{r.start()}catch(x){msg('Mikrofon açılamadı.')}
+});
+login();
+</script>
+</body></html>
