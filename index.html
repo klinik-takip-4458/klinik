@@ -16,6 +16,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap}
 .kaydir{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #cddbd8;padding:6px 8px;text-align:left;white-space:nowrap}th{background:#dce9e7}td input{width:90px}
 .ad{border:0;background:none;padding:0;min-height:32px;font-weight:700;text-decoration:underline;color:inherit}.uyari{background:#fff3e0;border:1px solid #e0a060;border-radius:8px;padding:10px;margin:8px 0}
 .mk{position:relative;display:inline-flex;min-width:0}.mk input{flex:1;width:100%;padding-right:44px}.mk .mik{position:absolute;right:2px;top:2px;bottom:2px;width:40px;min-height:0;border:0;background:none;padding:0}.mk .mik.acik{background:#ffd9d0}
+.oneri{grid-column:1/-1;background:#fff;border:1px solid #cddbd8;border-radius:8px}.oneri>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-bottom:1px solid #cddbd8}.oneri>div:last-child{border:0}.oneri .sec{flex:1;min-width:150px;text-align:left;border:0;font-weight:700}
 </style></head>
 <body><main>
 <h1>Klinik takip</h1>
@@ -59,7 +60,7 @@ function name(form){
  return null;
 }
 const field=(t,n,type='text',x='required')=>`<input name="${n}" type="${type}" placeholder="${t}" aria-label="${t}" ${x}>`;
-const who=()=>field('Ad soyad','ad','text','required list="names"');
+const who=()=>field('Ad soyad','ad','text','required autocomplete="off"');
 const jobs=()=>'<select name="islem" aria-label="İşlem">'+D.islemler.map(i=>'<option>'+esc(i)+'</option>').join('')+'</select>';
 const own=()=>D.rol==='yonetici';
 let ara='';
@@ -212,6 +213,25 @@ document.addEventListener('click',e=>{
  };
  r.onerror=ev=>msg(ev.error==='no-speech'?'Ses duyulmadı, tekrar deneyin.':ev.error==='not-allowed'?'Mikrofon izni verilmedi. Adres çubuğundaki simgeden izin verin.':'Mikrofon açılamadı.');
  try{r.start()}catch(x){msg('Mikrofon açılamadı.')}
+});
+/* Ad yazdıkça kayıtlı isimleri gösterir; paketi olana tek dokunuşla "Geldi" denir. */
+function oner(i){
+ const f=i.form;let k=f.querySelector('.oneri');if(k)k.remove();
+ const q=fold(i.value);if(!q)return;
+ const bas=a=>fold(a).startsWith(q);
+ const l=Object.keys(D.isimler).filter(a=>bas(a)||a.split(' ').some(bas))
+  .sort((a,b)=>bas(b)-bas(a)||a.localeCompare(b,'tr')).slice(0,10);
+ if(!l.length||(l.length===1&&fold(l[0])===q&&f.dataset.secildi===l[0]))return;
+ k=document.createElement('div');k.className='oneri';
+ k.innerHTML=l.map(a=>'<div><button type="button" class="sec" data-sec="'+esc(a)+'">'+esc(a)+'</button>'+
+  (f.dataset.f==='kayit'?D.paketler.filter(p=>p.ad===a&&p.toplam-p.yapilan>0).map(p=>'<button type="button" class="go" data-hizli="'+esc(a)+'" data-islem="'+esc(p.islem)+'">Geldi: '+esc(p.islem)+' ('+(p.toplam-p.yapilan)+' kaldı)</button>').join(''):'')+'</div>').join('');
+ (i.closest('.mk')||i).after(k);
+}
+document.addEventListener('input',e=>{if(e.target.name==='ad'&&e.target.form&&['kayit','paket'].includes(e.target.form.dataset.f)){delete e.target.form.dataset.secildi;oner(e.target)}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.sec){const f=b.form;f.ad.value=d.sec;f.dataset.secildi=d.sec;f.querySelector('.oneri').remove()}
+ if(d.hizli){const f=b.form,v={ad:d.hizli,islem:d.islem,aciklama:f.aciklama.value};if(f.tarih)v.tarih=f.tarih.value;act('kayitEkle',v)}
 });
 login();
 </script>
