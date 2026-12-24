@@ -12,7 +12,7 @@ button{cursor:pointer}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #cddbd8;padding:10px}
 .row input{width:110px}
 nav{display:flex;gap:6px;flex-wrap:wrap}
-#msg{color:#a5400f;font-weight:600}
+#msg{color:#a5400f;font-weight:600;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9;background:#fff;border:2px solid currentColor;border-radius:8px;padding:10px 16px;width:max-content;max-width:90vw}#msg:empty{display:none}#msg.tamam{color:#0f6b60}
 .kaydir{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #cddbd8;padding:6px 8px;text-align:left;white-space:nowrap}th{background:#dce9e7}td input{width:90px}
 .ad{border:0;background:none;padding:0;min-height:32px;font-weight:700;text-decoration:underline;color:inherit}.uyari{background:#fff3e0;border:1px solid #e0a060;border-radius:8px;padding:10px;margin:8px 0}
 .mk{position:relative;display:inline-flex;min-width:0}.mk input{flex:1;width:100%;padding-right:44px}.mk .mik{position:absolute;right:2px;top:2px;bottom:2px;width:40px;min-height:0;border:0;background:none;padding:0}.mk .mik.acik{background:#ffd9d0}
@@ -32,7 +32,8 @@ let key='',D=null,tab='gun',ay='',busy=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tl=n=>Number(n).toLocaleString('tr-TR')+' TL';
-const msg=t=>{$('#msg').innerHTML=t;if(t)scrollTo(0,0)};
+const msg=(t,tamam)=>{const m=$('#msg');m.innerHTML=t;m.className=tamam?'tamam':''};
+let seansGun='',acik='',AC=null;
 function call(fn,args,done){
  if(busy)return;busy=true;bekle(true);
  const bitti=()=>{busy=false;bekle(false)};
@@ -44,9 +45,11 @@ function call(fn,args,done){
 }
 function bekle(a){let b=$('#bekle');if(!b){b=document.createElement('div');b.id='bekle';b.textContent='Bekleyin…';b.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14302e;color:#fff;padding:12px 24px;border-radius:8px';document.body.appendChild(b)}b.hidden=!a}
 let gunSec='';
-const load=()=>call('veri',[key,ay,gunSec],r=>{D=r;render()});
+const load=sonra=>call('veri',[key,ay,gunSec],r=>{D=r;
+ const ciz=()=>{const y=scrollY;render();scrollTo(0,y);if(typeof sonra==='function')sonra()};
+ if(tab==='seans'&&acik)call('gecmis',[key,acik],g=>{AC=g;ciz()});else ciz()});
 const act=(fn,...a)=>{msg('');call(fn,[key,...a],load)};
-function login(){key='';D=null;gunSec='';$('#view').innerHTML='<form class="form" data-f="login"><input name="s" type="password" placeholder="Şifre" required><button class="go">Giriş yap</button></form>'}
+function login(){key='';D=null;gunSec='';seansGun='';acik='';AC=null;$('#view').innerHTML='<form class="form" data-f="login"><input name="s" type="password" placeholder="Şifre" required><button class="go">Giriş yap</button></form>'}
 
 const fold=s=>s.trim().toLocaleUpperCase('tr-TR').replace(/[İÇĞÖŞÜ]/g,c=>({'İ':'I','Ç':'C','Ğ':'G','Ö':'O','Ş':'S','Ü':'U'}[c])).replace(/\s+/g,'');
 const base=s=>fold(s).replace(/\d+|[()]/g,'');
@@ -71,12 +74,12 @@ const satir=(sol,sag)=>`<div class="row"><div>${sol}</div><div>${sag}</div></div
 const sil=(tur,id)=>`<button data-tur="${tur}" data-id="${id}">Sil</button>`;
 function paketler(){
  const g={};D.paketler.filter(p=>fold(p.ad).includes(fold(ara))).forEach(p=>(g[p.ad]=g[p.ad]||[]).push(p));
- return Object.entries(g).map(([ad,l])=>`<h3>${kisi(ad)}: toplam ${l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)} seans kaldı</h3>`+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
+ return Object.entries(g).map(([ad,l])=>`<h3><button data-tablo="${esc(ad)}">${esc(ad)}: toplam ${l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)} seans kaldı ${acik===ad?'▲':'▼'}</button></h3>`+(acik===ad&&AC&&AC.ad===ad?seansTablo():'')+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
   `<button class="go" data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}">Geldi</button> <button data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}" data-yandi="1">Yandı</button> <button data-duzelt="${p.id}">Düzelt</button> <button data-tur="paketIptal" data-id="${p.id}">Kalanı iptal et</button> ${sil('paketSil',p.id)}`)).join('')).join('')||'<p>Paket bulunamadı.</p>';
 }
 const views={
  gun:()=>gunGorunum(),
- seans:()=>`<input id="ara" placeholder="Hasta ara" aria-label="Hasta ara" value="${esc(ara)}"><div id="liste">${paketler()}</div>
+ seans:()=>`<p><label>Geldi / Yandı hangi güne yazılsın? <input type="date" id="sgun" value="${seansGun||D.gun}" max="${D.gun}"></label></p><input id="ara" placeholder="Hasta ara" aria-label="Hasta ara" value="${esc(ara)}"><div id="liste">${paketler()}</div>
   ${paketForm()}`,
  para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>${ayAdi()} toplamı</h2>`+
   [['Gelir',tl(o.gelir)],['Gider',tl(o.gider)+y(o.gider)],['Kira',tl(o.kira)+y(o.kira)],['Kâr',tl(kar)+y(kar)],['Kâr (kira düşülmüş)',tl(kar-o.kira)+y(kar-o.kira)]].map(([a,b])=>satir(a,`<b>${b}</b>`)).join('')+
@@ -122,7 +125,7 @@ document.addEventListener('click',e=>{
  if(d.yenile)load();
  if(d.cikis){msg('');login()}
  if(d.pick){const f=$(`form[data-f="${d.form}"]`);f.dataset.pick=d.pick;msg('');f.requestSubmit()}
- if(d.ad)act('kayitEkle',{ad:d.ad,islem:d.islem,aciklama:d.yandi?'YANDI':''});
+ if(d.ad){const t=seansGun||D.gun;msg('');call('kayitEkle',[key,{ad:d.ad,islem:d.islem,aciklama:d.yandi?'YANDI':'',tarih:t}],()=>load(()=>{const s=d.ad+', '+d.islem+': '+trh(t)+(d.yandi?' seansı yandı olarak düşüldü.':' seansı düşüldü.');msg(esc(s),true);setTimeout(()=>{if($('#msg').textContent===s)msg('')},6000)}))}
  if(d.ucret)act('ucretYaz',d.ucret,$('#u'+CSS.escape(d.ucret)).value);
  if(d.odeme){const v=$('#a'+CSS.escape(d.odeme)).value;const s=$('#s'+CSS.escape(d.odeme)).value;if(!(v>0))msg('Tutarı yazın.');else if(!s)msg('Ödeme şeklini seçin: Nakit, Kart veya IBAN.');else act('tahsilatEkle',d.odeme,v,$('#d'+CSS.escape(d.odeme)).value,s)}
 });
@@ -306,6 +309,24 @@ document.addEventListener('click',e=>{
  if(d.adk){const i=b.closest('tr').querySelector('input'),ad=i.value.trim().replace(/\s+/g,' ').toLocaleUpperCase('tr-TR');
   if(d.hepsi&&ad!==i.dataset.eski&&D.isimler[ad]&&!b.textContent.startsWith('Eminim')){b.textContent='Eminim, '+ad+' ile birleştir';return}
   act('adDuzelt',d.adk,ad,!!d.hepsi)}
+});
+/* Excel'deki hasta sayfası gibi: toplamlar ve tarih tarih seanslar. */
+function seansTablo(){
+ const yandiMi=k=>String(k.aciklama).startsWith('YANDI');
+ const satirlar=AC.paketler.map(p=>({p:p,l:AC.kayitlar.filter(k=>k.paketId===p.id).sort((a,b)=>a.tarih.localeCompare(b.tarih))}));
+ const top=f=>AC.paketler.reduce((t,p)=>t+f(p),0);
+ return '<div class="kaydir"><table><tr><th>İşlem</th><th>Seans</th><th>Yapılan</th><th>Kalan</th><th>Yandı</th></tr>'+
+  satirlar.map(s=>'<tr><td>'+esc(s.p.islem)+'</td><td>'+s.p.toplam+'</td><td>'+s.p.yapilan+'</td><td>'+(s.p.toplam-s.p.yapilan)+'</td><td>'+(s.l.filter(yandiMi).length||'')+'</td></tr>').join('')+
+  '<tr><th>TOPLAM</th><th>'+top(p=>+p.toplam)+'</th><th>'+top(p=>+p.yapilan)+'</th><th>'+top(p=>p.toplam-p.yapilan)+'</th><th>'+(satirlar.reduce((t,s)=>t+s.l.filter(yandiMi).length,0)||'')+'</th></tr></table></div>'+
+  '<div class="kaydir"><table><tr><th>Tarih</th><th>Gün</th><th>İşlem</th><th>Seans no</th><th>Durum</th></tr>'+
+  satirlar.flatMap(s=>s.l.map((k,i)=>({k:k,no:s.p.yapilan-s.l.length+i+1}))).sort((a,b)=>a.k.tarih.localeCompare(b.k.tarih)).map(x=>'<tr><td>'+trh(x.k.tarih)+'</td><td>'+new Date(x.k.tarih+'T12:00').toLocaleDateString('tr-TR',{weekday:'long'})+'</td><td>'+esc(x.k.islem)+'</td><td>'+x.no+'</td><td>'+(yandiMi(x.k)?'<b>Yandı</b>':'Geldi')+'</td></tr>').join('')+'</table></div>';
+}
+document.addEventListener('change',e=>{if(e.target.id==='sgun')seansGun=e.target.value===D.gun?'':e.target.value});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||!b.dataset.tablo)return;const ad=b.dataset.tablo;
+ const ciz=()=>{const y=scrollY;$('#liste').innerHTML=paketler();scrollTo(0,y)};
+ if(acik===ad){acik='';AC=null;return ciz()}
+ msg('');call('gecmis',[key,ad],g=>{acik=ad;AC=g;ciz()});
 });
 login();
 </script>
