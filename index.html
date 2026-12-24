@@ -79,7 +79,7 @@ const views={
   <h2>Yeni paket</h2><form class="form" data-f="paket">${who()}${jobs()}${field('Toplam seans','toplam','number','required min="1"')}${field('Daha önce yapılan','yapilan','number','min="0"')}<button class="go">Paketi ekle</button></form>`,
  para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>${ayAdi()} toplamı</h2>`+
   [['Gelir',tl(o.gelir)],['Gider',tl(o.gider)+y(o.gider)],['Kira',tl(o.kira)+y(o.kira)],['Kâr',tl(kar)+y(kar)],['Kâr (kira düşülmüş)',tl(kar-o.kira)+y(kar-o.kira)]].map(([a,b])=>satir(a,`<b>${b}</b>`)).join('')+
-  '<h2>Günlük gelir ve gider</h2>'+Object.keys(D.gunler).sort().map(t=>satir(t,`Gelir ${tl(D.gunler[t].gelir)}, gider ${tl(D.gunler[t].gider)}`)).join('')+
+  aylikTablo()+'<h2>Günlük gelir ve gider</h2>'+Object.keys(D.gunler).sort().map(t=>satir(t,`Gelir ${tl(D.gunler[t].gelir)}, gider ${tl(D.gunler[t].gider)}`)).join('')+
   muhTablo()+
   '<h2>Kalan ödemeler</h2>'+D.borclar.map(b=>satir(`<b>${esc(b.ad)}</b><br>${b.tarih}: ${tl(b.kalan)}`,`<input type="number" min="0" id="a${b.id}" value="${b.kalan}"> <input type="date" id="d${b.id}" value="${D.gun}" max="${D.gun}" aria-label="Ödeme tarihi"> ${sekilSec('s'+b.id)} <button data-odeme="${b.id}">Ödeme ekle</button>`)).join('')+
   odemeForm(D.gun)+'<h2>Alınan ödemeler</h2>'+D.odemeler.map(t=>satir(`${t.tarih} ${esc(t.ad)}${t.tur?' ('+esc(t.tur)+')':''}${t.sekil?', '+esc(t.sekil):''}`,`<b>${tl(t.tutar)}</b> ${sil('odemeSil',t.id)}`)).join('')+
@@ -149,6 +149,19 @@ function ayTarihi(){
  return D.ozet.ay<D.gun.slice(0,7)?D.ozet.ay+'-'+new Date(y,a,0).getDate():D.gun;
 }
 function ayAdi(){return new Date(D.ozet.ay+'-15T12:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'})}
+const AYLIK_BAS=['Ay','Gelir','Gider','Kira','Gider (kira dahil)','Kâr','Kâr (kira düşülmüş)','Oran','Oran (kira dahil)'];
+function aylikSatirlar(){
+ const top={gelir:0,gider:0,kira:0};
+ D.aylik.forEach(a=>{top.gelir+=a.gelir;top.gider+=a.gider;top.kira+=a.kira});
+ const satirYap=(ad,a)=>{const kar=a.gelir-a.gider,net=kar-a.kira,y=n=>a.gelir?'%'+Math.round(n/a.gelir*100):'';return [ad,a.gelir,a.gider,a.kira,a.gider+a.kira,kar,net,y(kar),y(net)]};
+ return D.aylik.map(a=>satirYap(new Date(a.ay+'-15T12:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'}),a)).concat([satirYap('TOPLAM',top)]);
+}
+function aylikTablo(){
+ if(!D.aylik.length)return'';
+ return '<h2>Bütün aylar: kâr ve zarar</h2><div class="kaydir"><table><tr>'+AYLIK_BAS.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+
+  aylikSatirlar().map(r=>'<tr>'+r.map((v,i)=>{const s=typeof v==='number'?tl(v):esc(v);return '<td'+((i===5||i===6)&&v<0?' style="color:#a5400f"':'')+'>'+(r[0]==='TOPLAM'?'<b>'+s+'</b>':s)+'</td>'}).join('')+'</tr>').join('')+
+  '</table></div><p><button data-indir="aylik">Aylık tabloyu Excel için indir</button></p>';
+}
 function muhIndir(){
  const o=D.ozet,kar=o.gelir-o.gider;
  indir('muhasebe-'+D.ozet.ay+'.csv',[['Tarih','Ad soyad','İşlem','Ücret','Alınan','Ödeme şekli','Kalan','Açıklama']].concat(D.tablo.map(r=>[trh(r.tarih),r.ad,r.islem,r.ucret||'',r.alinan||'',r.sekil,r.kalan,r.aciklama]),
@@ -222,6 +235,7 @@ document.addEventListener('click',e=>{
  if(d.kisi)call('gecmis',[key,d.kisi],r=>{K=r;tab='kisi';msg('');render();scrollTo(0,0)});
  if(d.indir==='gun')gunIndir();
  if(d.indir==='muh')muhIndir();
+ if(d.indir==='aylik')indir('aylik-kar-zarar.csv',[AYLIK_BAS].concat(aylikSatirlar()));
  if(d.indir==='tum')call('yedek',[key],tumIndir);
 });
 /* Yazı ve sayı kutularına küçük mikrofon ekler (tablo içindekiler hariç). */
