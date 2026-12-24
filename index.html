@@ -18,6 +18,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap}
 .mk{position:relative;display:inline-flex;min-width:0}.mk input{flex:1;width:100%;padding-right:44px}.mk .mik{position:absolute;right:2px;top:2px;bottom:2px;width:40px;min-height:0;border:0;background:none;padding:0}.mk .mik.acik{background:#ffd9d0}
 .oneri{grid-column:1/-1;background:#fff;border:1px solid #cddbd8;border-radius:8px}.oneri>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-bottom:1px solid #cddbd8}.oneri>div:last-child{border:0}.oneri .sec{flex:1;min-width:150px;text-align:left;border:0;font-weight:700}
 input[type=date]{min-width:140px}td input[type=date]{width:150px}.row input[type=date]{width:160px}
+select[id^=s]{width:100px}
 </style></head>
 <body><main>
 <h1>Klinik takip</h1>
@@ -79,9 +80,9 @@ const views={
  para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>Aylık</h2>`+
   [['Gelir',tl(o.gelir)],['Gider',tl(o.gider)+y(o.gider)],['Kira',tl(o.kira)+y(o.kira)],['Kâr',tl(kar)+y(kar)],['Kâr (kira düşülmüş)',tl(kar-o.kira)+y(kar-o.kira)]].map(([a,b])=>satir(a,`<b>${b}</b>`)).join('')+
   '<h2>Günlük gelir ve gider</h2>'+Object.keys(D.gunler).sort().map(t=>satir(t,`Gelir ${tl(D.gunler[t].gelir)}, gider ${tl(D.gunler[t].gider)}`)).join('')+
-  '<h2>Detay</h2>'+D.detay.map(k=>satir(`<b>${esc(k.ad)}</b><br>${k.tarih}, ${esc(k.islem)}`,`Ücret ${tl(k.ucret)}, alınan ${tl(k.alinan)}, kalan ${k.ucret?tl(k.ucret-k.alinan):'-'} ${sil('kayitSil',k.id)}`)).join('')+
-  '<h2>Kalan ödemeler</h2>'+D.borclar.map(b=>satir(`<b>${esc(b.ad)}</b><br>${b.tarih}: ${tl(b.kalan)}`,`<input type="number" min="0" id="a${b.id}" value="${b.kalan}"> <input type="date" id="d${b.id}" value="${D.gun}" max="${D.gun}" aria-label="Ödeme tarihi"> <button data-odeme="${b.id}">Ödeme ekle</button>`)).join('')+
-  odemeForm(D.gun)+'<h2>Alınan ödemeler</h2>'+D.odemeler.map(t=>satir(`${t.tarih} ${esc(t.ad)}${t.tur?' ('+esc(t.tur)+')':''}`,`<b>${tl(t.tutar)}</b> ${sil('odemeSil',t.id)}`)).join('')+
+  muhTablo()+
+  '<h2>Kalan ödemeler</h2>'+D.borclar.map(b=>satir(`<b>${esc(b.ad)}</b><br>${b.tarih}: ${tl(b.kalan)}`,`<input type="number" min="0" id="a${b.id}" value="${b.kalan}"> <input type="date" id="d${b.id}" value="${D.gun}" max="${D.gun}" aria-label="Ödeme tarihi"> ${sekilSec('s'+b.id)} <button data-odeme="${b.id}">Ödeme ekle</button>`)).join('')+
+  odemeForm(D.gun)+'<h2>Alınan ödemeler</h2>'+D.odemeler.map(t=>satir(`${t.tarih} ${esc(t.ad)}${t.tur?' ('+esc(t.tur)+')':''}${t.sekil?', '+esc(t.sekil):''}`,`<b>${tl(t.tutar)}</b> ${sil('odemeSil',t.id)}`)).join('')+
   `<h2>Gider ekle</h2><form class="form" data-f="gider">${field('Gider kalemi','kalem')}${field('Tarih','tarih','date','value="'+D.gun+'" max="'+D.gun+'"')}${field('Tutar','tutar','number','required min="0"')}<button class="go">Gideri kaydet</button></form>`+D.giderler.map(g=>satir(`${g.tarih} ${esc(g.kalem)}`,`<b>${tl(g.tutar)}</b> ${sil('giderSil',g.id)}`)).join('')+
   `<h2>Bu ayın kirası</h2><form class="form" data-f="kira">${field('Kira','tutar','number','required min="0"')}<button class="go">Kirayı kaydet</button></form>
   <h2>Şifre değiştir</h2><form class="form" data-f="sifre"><select name="rol"><option value="sekreter">Sekreter</option><option value="yonetici">Yönetici</option></select>${field('Yeni şifre (en az 10 karakter)','yeni','password','required minlength="10"')}<button class="go">Şifreyi değiştir</button></form>`},
@@ -117,7 +118,7 @@ document.addEventListener('click',e=>{
  if(d.pick){const f=$(`form[data-f="${d.form}"]`);f.dataset.pick=d.pick;msg('');f.requestSubmit()}
  if(d.ad)act('kayitEkle',{ad:d.ad,islem:d.islem,aciklama:''});
  if(d.ucret)act('ucretYaz',d.ucret,$('#u'+CSS.escape(d.ucret)).value);
- if(d.odeme){const v=$('#a'+CSS.escape(d.odeme)).value;if(v>0)act('tahsilatEkle',d.odeme,v,$('#d'+CSS.escape(d.odeme)).value)}
+ if(d.odeme){const v=$('#a'+CSS.escape(d.odeme)).value;const s=$('#s'+CSS.escape(d.odeme)).value;if(!(v>0))msg('Tutarı yazın.');else if(!s)msg('Ödeme şeklini seçin: Nakit, Kart veya IBAN.');else act('tahsilatEkle',d.odeme,v,$('#d'+CSS.escape(d.odeme)).value,s)}
 });
 document.addEventListener('change',e=>{if(e.target.id==='ay'&&e.target.value){ay=e.target.value;load()}});
 document.addEventListener('submit',e=>{if(e.target.dataset.f==='islem')act('islemEkle',e.target.ad.value)});
@@ -128,15 +129,29 @@ function gunGorunum(){
  else h+='<p>Yeni kayıt için günü bugüne getirin.</p>';
  h+='<h2>'+tr(s)+': '+D.bugun.length+' kayıt</h2>';
  if(!D.bugun.length)return h+'<p>Bu günde kayıt yok.</p>'+ekler()+ozet()+uyari();
- const bas=['Sıra','Tarih','Ad soyad','İşlem','Açıklama'].concat(own()?['Ücret','Alınan','Kalan','Yeni ödeme']:[],['']);
- return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+(k.paketId?' (seans düştü)':'')+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+(k.ucret?tl(k.ucret-k.alinan):'')+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <input type="date" id="d'+k.id+'" value="'+k.tarih+'" max="'+D.gun+'" aria-label="Ödeme tarihi"> <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'<td>'+(bugunMu||own()?sil('kayitSil',k.id):'')+'</td></tr>').join('')+'</table></div>'+ekler()+ozet()+uyari();
+ const bas=['Sıra','Tarih','Ad soyad','İşlem','Açıklama'].concat(own()?['Ücret','Alınan','Kalan','Yeni ödeme','Ödeme şekli']:[],['']);
+ return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+(k.paketId?' (seans düştü)':'')+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+(k.ucret?tl(k.ucret-k.alinan):'')+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <input type="date" id="d'+k.id+'" value="'+k.tarih+'" max="'+D.gun+'" aria-label="Ödeme tarihi"></td><td>'+(k.sekil?'<b>'+esc(k.sekil)+'</b> ':'')+sekilSec('s'+k.id)+' <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'<td>'+(bugunMu||own()?sil('kayitSil',k.id):'')+'</td></tr>').join('')+'</table></div>'+ekler()+ozet()+uyari();
+}
+const sekilSec=id=>'<select id="'+id+'" aria-label="Ödeme şekli"><option value="">Şekil</option><option>Nakit</option><option>Kart</option><option>IBAN</option></select>';
+function toplamlar(){
+ const g=D.gunToplam||{},t=Object.values(g).reduce((a,b)=>a+b,0);
+ return t?'<p><b>Bu gün alınan: '+tl(t)+'</b><br>'+Object.entries(g).map(([s,n])=>esc(s)+': '+tl(n)).join(' · ')+'</p>':'';
+}
+function muhTablo(){
+ const top={};D.tablo.forEach(r=>{if(r.alinan){const s=r.sekil||'Belirtilmemiş';top[s]=(top[s]||0)+r.alinan}});
+ return '<h2>Muhasebe tablosu</h2><div class="kaydir"><table><tr>'+['Tarih','Ad soyad','İşlem','Ücret','Alınan','Ödeme şekli','Kalan','Açıklama'].map(b=>'<th>'+b+'</th>').join('')+'</tr>'+
+  D.tablo.map(r=>'<tr><td>'+trh(r.tarih)+'</td><td>'+kisi(r.ad)+'</td><td>'+esc(r.islem)+'</td><td>'+(r.ucret?tl(r.ucret):'')+'</td><td>'+(r.alinan?tl(r.alinan):'')+'</td><td>'+esc(r.sekil)+'</td><td>'+(r.kalan===''?'':tl(r.kalan))+'</td><td>'+esc(r.aciklama)+'</td></tr>').join('')+'</table></div>'+
+  '<p><b>Ay toplamı:</b> '+(Object.entries(top).map(([s,n])=>esc(s)+': '+tl(n)).join(' · ')||'ödeme yok')+'</p><p><button data-indir="muh">Muhasebe tablosunu Excel için indir</button></p>';
+}
+function muhIndir(){
+ indir('muhasebe-'+D.ozet.ay+'.csv',[['Tarih','Ad soyad','İşlem','Ücret','Alınan','Ödeme şekli','Kalan','Açıklama']].concat(D.tablo.map(r=>[trh(r.tarih),r.ad,r.islem,r.ucret||'',r.alinan||'',r.sekil,r.kalan,r.aciklama])));
 }
 function odemeForm(t){
- return '<h2>Listede olmayan ödeme ekle</h2><form class="form" data-f="odeme">'+field('Ad soyad','ad','text','required autocomplete="off"')+field('Tutar','tutar','number','required min="1"')+field('Ödeme tarihi','tarih','date','required value="'+t+'" max="'+D.gun+'"')+'<select name="tur" aria-label="Ödeme türü"><option>Geçmiş ödeme</option><option>IBAN</option><option>Diğer</option></select><button class="go">Ödemeyi ekle</button></form>';
+ return '<h2>Listede olmayan ödeme ekle</h2><form class="form" data-f="odeme">'+field('Ad soyad','ad','text','required autocomplete="off"')+field('Tutar','tutar','number','required min="1"')+field('Ödeme tarihi','tarih','date','required value="'+t+'" max="'+D.gun+'"')+'<select name="islem" aria-label="Ne için">'+['Geçmiş ödeme'].concat(D.islemler.filter(i=>i!=='DİĞER'),'Diğer').map(i=>'<option>'+esc(i)+'</option>').join('')+'</select><select name="sekil" aria-label="Ödeme şekli" required><option value="">Ödeme şekli</option><option>Nakit</option><option>Kart</option><option>IBAN</option></select><button class="go">Ödemeyi ekle</button></form>';
 }
 function ekler(){
  if(!own())return'';
- return (D.ekOdemeler.length?'<h2>Bu günün diğer ödemeleri</h2>'+D.ekOdemeler.map(o=>satir('<b>'+esc(o.ad)+'</b>'+(o.tur?' ('+esc(o.tur)+')':''),'<b>'+tl(o.tutar)+'</b> '+sil('odemeSil',o.id))).join(''):'')+odemeForm(D.secili);
+ return toplamlar()+(D.ekOdemeler.length?'<h2>Bu günün diğer ödemeleri</h2>'+D.ekOdemeler.map(o=>satir('<b>'+esc(o.ad)+'</b>'+(o.tur?' ('+esc(o.tur)+')':'')+(o.sekil?', '+esc(o.sekil):''),'<b>'+tl(o.tutar)+'</b> '+sil('odemeSil',o.id))).join(''):'')+odemeForm(D.secili);
 }
 function dinle(f){
  const R=window.SpeechRecognition||window.webkitSpeechRecognition,olmadi='Mikrofon burada açılamadı. Ad kutusuna dokunup klavyedeki mikrofonu kullanın.';
@@ -189,7 +204,7 @@ function tumIndir(y){
  indir('klinik-yedek-'+y.gun+'.csv',[['GÜNLÜK KAYITLAR'],['Tarih','Ad soyad','İşlem','Açıklama','Ücret','Alınan','Kalan']]
   .concat(y.kayitlar.map(k=>[trh(k.tarih),k.ad,k.islem,k.aciklama,k.ucret,k.alinan,k.ucret?k.ucret-k.alinan:'']),
   [[],['SEANS PAKETLERİ'],['Ad soyad','İşlem','Alınan','Yapılan','Kalan']],y.paketler.map(p=>[p.ad,p.islem,p.toplam,p.yapilan,p.toplam-p.yapilan]),
-  [[],['ÖDEMELER'],['Tarih','Ad soyad','Tutar']],y.odemeler.map(t=>[trh(t.tarih),t.ad,t.tutar]),
+  [[],['ÖDEMELER'],['Tarih','Ad soyad','Tutar','Ödeme şekli']],y.odemeler.map(t=>[trh(t.tarih),t.ad,t.tutar,t.sekil]),
   [[],['GİDERLER'],['Tarih','Kalem','Tutar']],y.giderler.map(g=>[trh(g.tarih),g.kalem,g.tutar]),
   [[],['KİRA'],['Ay','Tutar']],y.kira.map(k=>[k.ay,k.tutar])));
 }
@@ -197,6 +212,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.kisi)call('gecmis',[key,d.kisi],r=>{K=r;tab='kisi';msg('');render();scrollTo(0,0)});
  if(d.indir==='gun')gunIndir();
+ if(d.indir==='muh')muhIndir();
  if(d.indir==='tum')call('yedek',[key],tumIndir);
 });
 /* Yazı ve sayı kutularına küçük mikrofon ekler (tablo içindekiler hariç). */
