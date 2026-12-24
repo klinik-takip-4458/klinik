@@ -134,8 +134,8 @@ function gunGorunum(){
  h+='<form class="form" data-f="kayit">'+who()+jobs()+field('Açıklama','aciklama','text','')+field('Tarih','tarih','date','value="'+s+'" max="'+D.gun+'"')+'<label><input type="checkbox" name="yandi" style="width:auto"> Yandı (geç haber verdi, seans düşer)</label><button type="button" data-mik="1">🎤 Söyle</button><button class="go">Kaydet</button></form>';
  h+='<h2>'+tr(s)+': '+D.bugun.length+' kayıt</h2>';
  if(!D.bugun.length)return h+'<p>Bu günde kayıt yok.</p>'+ekler()+ozet()+uyari();
- const bas=['Sıra','Sil','Tarih','Ad soyad','İşlem','Açıklama'].concat(own()?['Ücret','Alınan','Kalan','Yeni ödeme','Ödeme şekli']:[]);
- return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+sil('kayitSil',k.id)+'</td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+durum(k)+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+(k.ucret?tl(k.ucret-k.alinan):'')+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <input type="date" id="d'+k.id+'" value="'+k.tarih+'" max="'+D.gun+'" aria-label="Ödeme tarihi"></td><td>'+(k.sekil?'<b>'+esc(k.sekil)+'</b> ':'')+sekilSec('s'+k.id)+' <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'</tr>').join('')+'</table></div>'+ekler()+ozet()+uyari();
+ const bas=['Sıra','Sil / Düzelt','Tarih','Ad soyad','İşlem','Açıklama'].concat(own()?['Ücret','Alınan','Kalan','Yeni ödeme','Ödeme şekli']:[]);
+ return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+sil('kayitSil',k.id)+' <button data-adz="'+k.id+'">Düzelt</button></td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+durum(k)+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+(k.ucret?tl(k.ucret-k.alinan):'')+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <input type="date" id="d'+k.id+'" value="'+k.tarih+'" max="'+D.gun+'" aria-label="Ödeme tarihi"></td><td>'+(k.sekil?'<b>'+esc(k.sekil)+'</b> ':'')+sekilSec('s'+k.id)+' <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'</tr>').join('')+'</table></div>'+ekler()+ozet()+uyari();
 }
 const sekilSec=id=>'<select id="'+id+'" aria-label="Ödeme şekli"><option value="">Şekil</option><option>Nakit</option><option>Kart</option><option>IBAN</option></select>';
 function toplamlar(){
@@ -293,6 +293,20 @@ document.addEventListener('click',e=>{
 });
 function yandiNotu(a){return 'YANDI'+(a?' - '+a:'')}
 function durum(k){const y=String(k.aciklama||'').startsWith('YANDI');return k.paketId?(y?' (yandı, seans düştü)':' (seans düştü)'):(y?' (yandı)':'')}
+/* İsim düzeltme: satırın altına küçük bir kutu açar. */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.adz){const k=D.bugun.find(x=>x.id===d.adz),tr=b.closest('tr');
+  document.querySelectorAll('.adz').forEach(x=>x.remove());
+  const s=document.createElement('tr');s.className='adz';
+  s.innerHTML='<td colspan="'+tr.children.length+'">Doğru isim: <input type="text" style="width:15em" value="'+esc(k.ad)+'" data-eski="'+esc(k.ad)+'"> '+
+   (k.islem==='PAKET'?'':'<button data-adk="'+k.id+'">Yalnız bu satırda</button> ')+'<button class="go" data-adk="'+k.id+'" data-hepsi="1">Bu hastanın tüm kayıtlarında</button> <button data-vazgec="1">Vazgeç</button></td>';
+  tr.after(s);s.querySelector('input').focus()}
+ if(d.vazgec)b.closest('tr').remove();
+ if(d.adk){const i=b.closest('tr').querySelector('input'),ad=i.value.trim().replace(/\s+/g,' ').toLocaleUpperCase('tr-TR');
+  if(d.hepsi&&ad!==i.dataset.eski&&D.isimler[ad]&&!b.textContent.startsWith('Eminim')){b.textContent='Eminim, '+ad+' ile birleştir';return}
+  act('adDuzelt',d.adk,ad,!!d.hepsi)}
+});
 login();
 </script>
 </body></html>
