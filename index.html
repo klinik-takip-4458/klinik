@@ -77,13 +77,13 @@ const views={
  gun:()=>gunGorunum(),
  seans:()=>`<input id="ara" placeholder="Hasta ara" aria-label="Hasta ara" value="${esc(ara)}"><div id="liste">${paketler()}</div>
   <h2>Yeni paket</h2><form class="form" data-f="paket">${who()}${jobs()}${field('Toplam seans','toplam','number','required min="1"')}${field('Daha önce yapılan','yapilan','number','min="0"')}<button class="go">Paketi ekle</button></form>`,
- para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>Aylık</h2>`+
+ para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>${ayAdi()} toplamı</h2>`+
   [['Gelir',tl(o.gelir)],['Gider',tl(o.gider)+y(o.gider)],['Kira',tl(o.kira)+y(o.kira)],['Kâr',tl(kar)+y(kar)],['Kâr (kira düşülmüş)',tl(kar-o.kira)+y(kar-o.kira)]].map(([a,b])=>satir(a,`<b>${b}</b>`)).join('')+
   '<h2>Günlük gelir ve gider</h2>'+Object.keys(D.gunler).sort().map(t=>satir(t,`Gelir ${tl(D.gunler[t].gelir)}, gider ${tl(D.gunler[t].gider)}`)).join('')+
   muhTablo()+
   '<h2>Kalan ödemeler</h2>'+D.borclar.map(b=>satir(`<b>${esc(b.ad)}</b><br>${b.tarih}: ${tl(b.kalan)}`,`<input type="number" min="0" id="a${b.id}" value="${b.kalan}"> <input type="date" id="d${b.id}" value="${D.gun}" max="${D.gun}" aria-label="Ödeme tarihi"> ${sekilSec('s'+b.id)} <button data-odeme="${b.id}">Ödeme ekle</button>`)).join('')+
   odemeForm(D.gun)+'<h2>Alınan ödemeler</h2>'+D.odemeler.map(t=>satir(`${t.tarih} ${esc(t.ad)}${t.tur?' ('+esc(t.tur)+')':''}${t.sekil?', '+esc(t.sekil):''}`,`<b>${tl(t.tutar)}</b> ${sil('odemeSil',t.id)}`)).join('')+
-  `<h2>Gider ekle</h2><form class="form" data-f="gider">${field('Gider kalemi','kalem')}${field('Tarih','tarih','date','value="'+D.gun+'" max="'+D.gun+'"')}${field('Tutar','tutar','number','required min="0"')}<button class="go">Gideri kaydet</button></form>`+D.giderler.map(g=>satir(`${g.tarih} ${esc(g.kalem)}`,`<b>${tl(g.tutar)}</b> ${sil('giderSil',g.id)}`)).join('')+
+  `<h2>Gider ekle</h2><p>Giderin sayılacağı günü tarih kutusundan seçin.</p><form class="form" data-f="gider">${field('Gider kalemi','kalem')}${field('Gider tarihi','tarih','date','required value="'+ayTarihi()+'" max="'+D.gun+'"')}${field('Tutar','tutar','number','required min="0"')}<button class="go">Gideri kaydet</button></form>`+D.giderler.map(g=>satir(`${g.tarih} ${esc(g.kalem)}`,`<b>${tl(g.tutar)}</b> ${sil('giderSil',g.id)}`)).join('')+
   `<h2>Bu ayın kirası</h2><form class="form" data-f="kira">${field('Kira','tutar','number','required min="0"')}<button class="go">Kirayı kaydet</button></form>
   <h2>Şifre değiştir</h2><form class="form" data-f="sifre"><select name="rol"><option value="sekreter">Sekreter</option><option value="yonetici">Yönetici</option></select>${field('Yeni şifre (en az 10 karakter)','yeni','password','required minlength="10"')}<button class="go">Şifreyi değiştir</button></form>`},
  hizmet:()=>'<h2>Hizmetler</h2>'+D.islemler.map(i=>satir(esc(i),sil('islemSil',esc(i)))).join('')+'<form class="form" data-f="islem">'+field('Yeni hizmet adı','ad')+'<button class="go">Hizmet ekle</button></form>',
@@ -141,10 +141,19 @@ function muhTablo(){
  const top={};D.tablo.forEach(r=>{if(r.alinan){const s=r.sekil||'Belirtilmemiş';top[s]=(top[s]||0)+r.alinan}});
  return '<h2>Muhasebe tablosu</h2><div class="kaydir"><table><tr>'+['Tarih','Ad soyad','İşlem','Ücret','Alınan','Ödeme şekli','Kalan','Açıklama'].map(b=>'<th>'+b+'</th>').join('')+'</tr>'+
   D.tablo.map(r=>'<tr><td>'+trh(r.tarih)+'</td><td>'+kisi(r.ad)+'</td><td>'+esc(r.islem)+'</td><td>'+(r.ucret?tl(r.ucret):'')+'</td><td>'+(r.alinan?tl(r.alinan):'')+'</td><td>'+esc(r.sekil)+'</td><td>'+(r.kalan===''?'':tl(r.kalan))+'</td><td>'+esc(r.aciklama)+'</td></tr>').join('')+'</table></div>'+
-  '<p><b>Ay toplamı:</b> '+(Object.entries(top).map(([s,n])=>esc(s)+': '+tl(n)).join(' · ')||'ödeme yok')+'</p><p><button data-indir="muh">Muhasebe tablosunu Excel için indir</button></p>';
+  '<p><b>Ay toplamı:</b> '+(Object.entries(top).map(([s,n])=>esc(s)+': '+tl(n)).join(' · ')||'ödeme yok')+'</p><p><button data-indir="muh">Ayın muhasebesini Excel için indir</button></p>';
 }
+/* Geçmiş bir ay açıksa o ayın son günü, değilse bugün. */
+function ayTarihi(){
+ const [y,a]=D.ozet.ay.split('-').map(Number);
+ return D.ozet.ay<D.gun.slice(0,7)?D.ozet.ay+'-'+new Date(y,a,0).getDate():D.gun;
+}
+function ayAdi(){return new Date(D.ozet.ay+'-15T12:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'})}
 function muhIndir(){
- indir('muhasebe-'+D.ozet.ay+'.csv',[['Tarih','Ad soyad','İşlem','Ücret','Alınan','Ödeme şekli','Kalan','Açıklama']].concat(D.tablo.map(r=>[trh(r.tarih),r.ad,r.islem,r.ucret||'',r.alinan||'',r.sekil,r.kalan,r.aciklama])));
+ const o=D.ozet,kar=o.gelir-o.gider;
+ indir('muhasebe-'+D.ozet.ay+'.csv',[['Tarih','Ad soyad','İşlem','Ücret','Alınan','Ödeme şekli','Kalan','Açıklama']].concat(D.tablo.map(r=>[trh(r.tarih),r.ad,r.islem,r.ucret||'',r.alinan||'',r.sekil,r.kalan,r.aciklama]),
+  [[],['GİDERLER'],['Tarih','Gider kalemi','Tutar']],D.giderler.map(g=>[trh(g.tarih),g.kalem,g.tutar]),
+  [[],['AY TOPLAMI',ayAdi()],['Gelir',o.gelir],['Gider',o.gider],['Kira',o.kira],['Kâr',kar],['Kâr (kira düşülmüş)',kar-o.kira]]));
 }
 function odemeForm(t){
  return '<h2>Listede olmayan ödeme ekle</h2><form class="form" data-f="odeme">'+field('Ad soyad','ad','text','required autocomplete="off"')+field('Tutar','tutar','number','required min="1"')+field('Ödeme tarihi','tarih','date','required value="'+t+'" max="'+D.gun+'"')+'<select name="islem" aria-label="Ne için">'+['Geçmiş ödeme'].concat(D.islemler.filter(i=>i!=='DİĞER'),'Diğer').map(i=>'<option>'+esc(i)+'</option>').join('')+'</select><select name="sekil" aria-label="Ödeme şekli" required><option value="">Ödeme şekli</option><option>Nakit</option><option>Kart</option><option>IBAN</option></select><button class="go">Ödemeyi ekle</button></form>';
