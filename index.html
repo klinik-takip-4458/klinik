@@ -33,13 +33,14 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tl=n=>Number(n).toLocaleString('tr-TR')+' TL';
 const msg=(t,tamam)=>{const m=$('#msg');m.innerHTML=t;m.className=tamam?'tamam':''};
-let seansGun='',acik='',AC=null;
+let seansGun='',acik='',AC=null,biten=false;
 function call(fn,args,done){
  if(busy)return;busy=true;bekle(true);
  const bitti=()=>{busy=false;bekle(false)};
  fetch(API,{method:'POST',body:JSON.stringify({fn,args})}).then(x=>x.json()).then(y=>{
   bitti();
   if(y.hata===undefined)return done(y.r);
+  if(y.hata.startsWith('TEKRAR:'))return tekrarSor(fn,args,done,y.hata.slice(7));
   if(y.hata.includes('OTURUM')){login();msg('Oturum kapandı, tekrar girin.')}else msg(esc(y.hata));
  },()=>{bitti();msg('Bağlantı sorunu. Yenile düğmesiyle işlemin kaydedilip kaydedilmediğini kontrol edin.')});
 }
@@ -49,7 +50,7 @@ const load=sonra=>call('veri',[key,ay,gunSec],r=>{D=r;
  const ciz=()=>{const y=scrollY;render();scrollTo(0,y);if(typeof sonra==='function')sonra()};
  if(tab==='seans'&&acik)call('gecmis',[key,acik],g=>{AC=g;ciz()});else ciz()});
 const act=(fn,...a)=>{msg('');call(fn,[key,...a],load)};
-function login(){key='';D=null;gunSec='';seansGun='';acik='';AC=null;$('#view').innerHTML='<form class="form" data-f="login"><input name="s" type="password" placeholder="Şifre" required><button class="go">Giriş yap</button></form>'}
+function login(){key='';D=null;gunSec='';seansGun='';acik='';AC=null;biten=false;$('#view').innerHTML='<form class="form" data-f="login"><input name="s" type="password" placeholder="Şifre" required><button class="go">Giriş yap</button></form>'}
 
 const fold=s=>s.trim().toLocaleUpperCase('tr-TR').replace(/[İÇĞÖŞÜ]/g,c=>({'İ':'I','Ç':'C','Ğ':'G','Ö':'O','Ş':'S','Ü':'U'}[c])).replace(/\s+/g,'');
 const base=s=>fold(s).replace(/\d+|[()]/g,'');
@@ -73,13 +74,13 @@ let ara='';
 const satir=(sol,sag)=>`<div class="row"><div>${sol}</div><div>${sag}</div></div>`;
 const sil=(tur,id)=>`<button data-tur="${tur}" data-id="${id}">Sil</button>`;
 function paketler(){
- const g={};D.paketler.filter(p=>fold(p.ad).includes(fold(ara))).forEach(p=>(g[p.ad]=g[p.ad]||[]).push(p));
- return Object.entries(g).map(([ad,l])=>`<h3><button data-tablo="${esc(ad)}">${esc(ad)}: toplam ${l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)} seans kaldı ${acik===ad?'▲':'▼'}</button></h3>`+(acik===ad&&AC&&AC.ad===ad?seansTablo():'')+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
-  `<button class="go" data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}">Geldi</button> <button data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}" data-yandi="1">Yandı</button> <button data-duzelt="${p.id}">Düzelt</button> <button data-tur="paketIptal" data-id="${p.id}">Kalanı iptal et</button> ${sil('paketSil',p.id)}`)).join('')).join('')||'<p>Paket bulunamadı.</p>';
+ const g={};(biten?D.bitenler||[]:D.paketler).filter(p=>fold(p.ad).includes(fold(ara))).forEach(p=>(g[p.ad]=g[p.ad]||[]).push(p));
+ return Object.entries(g).map(([ad,l])=>`<h3><button data-tablo="${esc(ad)}">${esc(ad)}: ${biten?l.length+' biten paket':'toplam '+l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)+' seans kaldı'} ${acik===ad?'▲':'▼'}</button></h3>`+(acik===ad&&AC&&AC.ad===ad?seansTablo():'')+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
+  (biten?`<button data-duzelt="${p.id}">Düzelt</button> `:`<button class="go" data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}">Geldi</button> <button data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}" data-yandi="1">Yandı</button> <button data-duzelt="${p.id}">Düzelt</button> <button data-tur="paketIptal" data-id="${p.id}">Kalanı iptal et</button>`)+`${sil('paketSil',p.id)}`)).join('')).join('')||(biten?'<p>Biten paket yok.</p>':'<p>Paket bulunamadı.</p>');
 }
 const views={
  gun:()=>gunGorunum(),
- seans:()=>`<p><label>Geldi / Yandı hangi güne yazılsın? <input type="date" id="sgun" value="${seansGun||D.gun}" max="${D.gun}"></label></p><input id="ara" placeholder="Hasta ara" aria-label="Hasta ara" value="${esc(ara)}"><div id="liste">${paketler()}</div>
+ seans:()=>`<p><label>Geldi / Yandı hangi güne yazılsın? <input type="date" id="sgun" value="${seansGun||D.gun}" max="${D.gun}"></label></p><input id="ara" placeholder="Hasta ara" aria-label="Hasta ara" value="${esc(ara)}"><p><button data-biten="0" class="${biten?'':'go'}">Devam edenler</button> <button data-biten="1" class="${biten?'go':''}">Bitenler</button></p><div id="liste">${paketler()}</div>
   ${paketForm()}`,
  para:()=>{const o=D.ozet,kar=o.gelir-o.gider,y=n=>o.gelir?' (%'+Math.round(n/o.gelir*100)+')':'';return `<p><label>Ay <input type="month" id="ay" value="${o.ay}"></label></p><h2>${ayAdi()} toplamı</h2>`+
   [['Gelir',tl(o.gelir)],['Gider',tl(o.gider)+y(o.gider)],['Kira',tl(o.kira)+y(o.kira)],['Kâr',tl(kar)+y(kar)],['Kâr (kira düşülmüş)',tl(kar-o.kira)+y(kar-o.kira)]].map(([a,b])=>satir(a,`<b>${b}</b>`)).join('')+
@@ -97,7 +98,7 @@ document.addEventListener('input',e=>{if(e.target.id==='ara'){ara=e.target.value
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.tur){if(!b.textContent.startsWith('Eminim'))b.textContent='Eminim, '+b.textContent.toLocaleLowerCase('tr-TR');else act(d.tur,d.id)}
- if(d.duzelt){const p=D.paketler.find(x=>x.id===d.duzelt);b.parentElement.innerHTML=`Alınan <input type="number" id="t${p.id}" value="${p.toplam}"> Yapılan <input type="number" id="y${p.id}" value="${p.yapilan}"> <button class="go" data-yaz="${p.id}">Kaydet</button>`}
+ if(d.duzelt){const p=D.paketler.concat(D.bitenler||[]).find(x=>x.id===d.duzelt);b.parentElement.innerHTML=`Alınan <input type="number" id="t${p.id}" value="${p.toplam}"> Yapılan <input type="number" id="y${p.id}" value="${p.yapilan}"> <button class="go" data-yaz="${p.id}">Kaydet</button>`}
  if(d.yaz)act('paketDuzelt',d.yaz,$('#t'+CSS.escape(d.yaz)).value,$('#y'+CSS.escape(d.yaz)).value);
 });
 function render(){
@@ -125,7 +126,7 @@ document.addEventListener('click',e=>{
  if(d.yenile)load();
  if(d.cikis){msg('');login()}
  if(d.pick){const f=$(`form[data-f="${d.form}"]`);f.dataset.pick=d.pick;msg('');f.requestSubmit()}
- if(d.ad){const t=seansGun||D.gun;msg('');call('kayitEkle',[key,{ad:d.ad,islem:d.islem,aciklama:d.yandi?'YANDI':'',tarih:t}],()=>load(()=>{const s=d.ad+', '+d.islem+': '+trh(t)+(d.yandi?' seansı yandı olarak düşüldü.':' seansı düşüldü.');msg(esc(s),true);setTimeout(()=>{if($('#msg').textContent===s)msg('')},6000)}))}
+ if(d.ad){const t=seansGun||D.gun;msg('');call('kayitEkle',[key,{ad:d.ad,islem:d.islem,aciklama:d.yandi?'YANDI':'',tarih:t}],()=>load(()=>{const s=d.ad+', '+d.islem+': '+trh(t)+(d.yandi?' seansı yandı olarak düşüldü.':' seansı düşüldü.');const bitti=(D.bitenler||[]).some(p=>p.ad===d.ad&&p.islem===d.islem)&&!D.paketler.some(p=>p.ad===d.ad&&p.islem===d.islem),m=s+(bitti?' Paket bitti, Bitenler bölümüne geçti.':'');msg(esc(m),true);setTimeout(()=>{if($('#msg').textContent===m)msg('')},6000)}))}
  if(d.ucret)act('ucretYaz',d.ucret,$('#u'+CSS.escape(d.ucret)).value);
  if(d.odeme){const v=$('#a'+CSS.escape(d.odeme)).value;const s=$('#s'+CSS.escape(d.odeme)).value;if(!(v>0))msg('Tutarı yazın.');else if(!s)msg('Ödeme şeklini seçin: Nakit, Kart veya IBAN.');else act('tahsilatEkle',d.odeme,v,$('#d'+CSS.escape(d.odeme)).value,s)}
 });
@@ -336,6 +337,18 @@ document.addEventListener('click',e=>{
  if(acik===ad){acik='';AC=null;return ciz()}
  msg('');call('gecmis',[key,ad],g=>{acik=ad;AC=g;ciz()});
 });
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.dataset.biten===undefined)return;
+ biten=b.dataset.biten==='1';acik='';AC=null;msg('');const y=scrollY;render();scrollTo(0,y)});
+/* Aynı gün ikinci, üçüncü seans: onay verilmeden eklenmez. */
+function tekrarSor(fn,args,done,soru){
+ const s=document.createElement('div');s.className='adz';
+ s.innerHTML='<div class="kutu"><b></b><button class="go">Evet, ekle</button><button data-vazgec="1">Vazgeç</button></div>';
+ s.querySelector('b').textContent=soru;
+ s.querySelector('.go').onclick=()=>{s.remove();const a=args.slice(),i=fn==='kayitDuzelt'?2:1;a[i]=Object.assign({},a[i],{tekrar:true});call(fn,a,done)};
+ s.querySelector('[data-vazgec]').onclick=()=>s.remove();
+ document.querySelector('#view').appendChild(s);
+}
 login();
 </script>
 </body></html>
