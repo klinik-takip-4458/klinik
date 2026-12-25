@@ -34,21 +34,24 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tl=n=>Number(n).toLocaleString('tr-TR')+' TL';
 const msg=(t,tamam)=>{const m=$('#msg');m.innerHTML=t;m.className=tamam?'tamam':''};
 let seansGun='',acik='',AC=null,biten=false;
+let hazir=null;
 function call(fn,args,done){
- if(busy)return;busy=true;bekle(true);
+ if(busy)return;busy=true;hazir=null;bekle(true);
  const bitti=()=>{busy=false;bekle(false)};
- fetch(API,{method:'POST',body:JSON.stringify({fn,args})}).then(x=>x.json()).then(y=>{
+ fetch(API,{method:'POST',body:JSON.stringify({fn,args,ek:{ay,gun:gunSec,acik}})}).then(x=>x.json()).then(y=>{
   bitti();
-  if(y.hata===undefined)return done(y.r);
+  if(y.hata===undefined){if(y.veri)hazir={veri:y.veri,gecmis:y.gecmis};return done(y.r)}
   if(y.hata.startsWith('TEKRAR:'))return tekrarSor(fn,args,done,y.hata.slice(7));
   if(y.hata.includes('OTURUM')){login();msg('Oturum kapandı, tekrar girin.')}else msg(esc(y.hata));
  },()=>{bitti();msg('Bağlantı sorunu. Yenile düğmesiyle işlemin kaydedilip kaydedilmediğini kontrol edin.')});
 }
-function bekle(a){let b=$('#bekle');if(!b){b=document.createElement('div');b.id='bekle';b.textContent='Bekleyin…';b.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14302e;color:#fff;padding:12px 24px;border-radius:8px';document.body.appendChild(b)}b.hidden=!a}
+function bekle(a){let b=$('#bekle');if(!b){b=document.createElement('div');b.id='bekle';b.innerHTML='<div style="background:#14302e;color:#fff;padding:18px 32px;border-radius:12px;font-size:1.3em">Bekleyin…</div>';b.style.cssText='position:fixed;inset:0;z-index:20;background:rgba(255,255,255,.55);align-items:center;justify-content:center';document.body.appendChild(b)}b.style.display=a?'flex':'none'}
 let gunSec='';
-const load=sonra=>call('veri',[key,ay,gunSec],r=>{D=r;
+function load(sonra){
  const ciz=()=>{const y=scrollY;render();scrollTo(0,y);if(typeof sonra==='function')sonra()};
- if(tab==='seans'&&acik)call('gecmis',[key,acik],g=>{AC=g;ciz()});else ciz()});
+ if(hazir){D=hazir.veri;if(acik&&hazir.gecmis)AC=hazir.gecmis;hazir=null;return ciz()}
+ call('veri',[key,ay,gunSec],r=>{D=r;if(acik)call('gecmis',[key,acik],g=>{AC=g;ciz()});else ciz()})
+}
 const act=(fn,...a)=>{msg('');call(fn,[key,...a],load)};
 function login(){key='';D=null;gunSec='';seansGun='';acik='';AC=null;biten=false;$('#view').innerHTML='<form class="form" data-f="login"><input name="s" type="password" placeholder="Şifre" required><button class="go">Giriş yap</button></form>'}
 
