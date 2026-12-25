@@ -106,7 +106,7 @@ document.addEventListener('click',e=>{
 });
 function render(){
  const tabs=[['gun','Günlük liste'],['seans','Seanslar']];if(own())tabs.push(['para','Muhasebe'],['hizmet','Hizmetler']);tabs.push(['log','Hareketler']);
- $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button></nav>'+
+ $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button> <small>sürüm 25.12 14:50</small></nav>'+
  `<datalist id="names">${Object.keys(D.isimler).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`+views[tab]();
 }
 document.addEventListener('submit',e=>{
@@ -125,7 +125,7 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.tab){tab=d.tab;msg('');render()}
+ if(d.tab){tab=d.tab;msg('');render();load()}
  if(d.yenile)load();
  if(d.cikis){msg('');login()}
  if(d.pick){const f=$(`form[data-f="${d.form}"]`);f.dataset.pick=d.pick;msg('');f.requestSubmit()}
