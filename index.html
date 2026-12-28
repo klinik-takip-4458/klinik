@@ -78,7 +78,7 @@ const satir=(sol,sag)=>`<div class="row"><div>${sol}</div><div>${sag}</div></div
 const sil=(tur,id)=>`<button data-tur="${tur}" data-id="${id}">Sil</button>`;
 function paketler(){
  const g={};(biten?D.bitenler||[]:D.paketler).filter(p=>fold(p.ad).includes(fold(ara))).forEach(p=>(g[p.ad]=g[p.ad]||[]).push(p));
- return Object.entries(g).map(([ad,l])=>`<h3><button data-tablo="${esc(ad)}">${esc(ad)}: ${biten?l.length+' biten paket':'toplam '+l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)+' seans kaldı'} ${acik===ad?'▲':'▼'}</button></h3>`+(acik===ad&&AC&&AC.ad===ad?seansTablo():'')+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
+ return Object.entries(g).map(([ad,l])=>`<h3><button data-tablo="${esc(ad)}">${esc(ad)}: ${biten?l.length+' biten paket':'toplam '+l.reduce((t,p)=>t+(p.toplam-p.yapilan),0)+' seans kaldı'} ${acik===ad?'▲':'▼'}</button></h3>`+donemSatiri(ad)+(acik===ad&&AC&&AC.ad===ad?seansTablo():'')+l.map(p=>satir(`<b>${esc(p.islem)}</b><br>Alınan ${p.toplam}, yapılan ${p.yapilan}, kalan ${p.toplam-p.yapilan}`,
   (biten?`<button data-duzelt="${p.id}">Düzelt</button> `:`<button class="go" data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}">Geldi</button> <button data-ad="${esc(p.ad)}" data-islem="${esc(p.islem)}" data-yandi="1">Yandı</button> <button data-duzelt="${p.id}">Düzelt</button> <button data-tur="paketIptal" data-id="${p.id}">Kalanı iptal et</button>`)+`${sil('paketSil',p.id)}`)).join('')).join('')||(biten?'<p>Biten paket yok.</p>':'<p>Paket bulunamadı.</p>');
 }
 const views={
@@ -106,7 +106,7 @@ document.addEventListener('click',e=>{
 });
 function render(){
  const tabs=[['gun','Günlük liste'],['seans','Seanslar']];if(own())tabs.push(['para','Muhasebe'],['hizmet','Hizmetler']);tabs.push(['log','Hareketler']);
- $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button> <small>sürüm 25.12 14:50</small></nav>'+
+ $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button> <small>sürüm 28.12 14:40</small></nav>'+
  `<datalist id="names">${Object.keys(D.isimler).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`+views[tab]();
 }
 document.addEventListener('submit',e=>{
@@ -117,7 +117,7 @@ document.addEventListener('submit',e=>{
  if(f.dataset.f==='paketler'){
   const kalemler=D.islemler.map((i,n)=>({islem:i,toplam:v['t'+n],yapilan:v['y'+n]})).filter(x=>x.toplam);
   if(!kalemler.length)return msg('En az bir hizmetin yanına seans sayısı yazın.');
-  const ad=name(f);if(ad===null)return;act('paketlerEkle',{ad:ad,ucret:v.ucret,kalemler:kalemler});
+  const ad=name(f);if(ad===null)return;act('paketlerEkle',{ad:ad,ucret:v.ucret,donem:v.donem,kalemler:kalemler});
  }
  if(f.dataset.f==='odeme')act('odemeEkle',v);
  if(f.dataset.f==='kira')act('kiraYaz',D.ozet.ay,v.tutar);
@@ -140,9 +140,9 @@ function gunGorunum(){
  let h='<p><label>Gün <input type="date" id="gun" value="'+s+'" max="'+D.gun+'"></label></p>';
  h+='<form class="form" data-f="kayit">'+who()+jobs()+field('Açıklama','aciklama','text','')+field('Tarih','tarih','date','value="'+s+'" max="'+D.gun+'"')+'<label><input type="checkbox" name="yandi" style="width:auto"> Yandı (geç haber verdi, seans düşer)</label><button type="button" data-mik="1">🎤 Söyle</button><button class="go">Kaydet</button></form>';
  h+='<h2>'+tr(s)+': '+D.bugun.length+' kayıt</h2>';
- if(!D.bugun.length)return h+'<p>Bu günde kayıt yok.</p>'+ekler()+ozet()+uyari();
+ if(!D.bugun.length)return h+'<p>Bu günde kayıt yok.</p>'+ekler()+ozet()+gorusmeUyari()+uyari();
  const bas=['Sıra','Sil / Düzelt','Tarih','Ad soyad','İşlem','Açıklama'].concat(own()?['Ücret','Alınan','Kalan','Yeni ödeme','Ödeme şekli']:[]);
- return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+sil('kayitSil',k.id)+' <button data-adz="'+k.id+'">Düzelt</button></td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+durum(k)+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+(k.ucret?tl(k.ucret-k.alinan):'')+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <input type="date" id="d'+k.id+'" value="'+k.tarih+'" max="'+D.gun+'" aria-label="Ödeme tarihi"></td><td>'+(k.sekil?'<b>'+esc(k.sekil)+'</b> ':'')+sekilSec('s'+k.id)+' <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'</tr>').join('')+'</table></div>'+ekler()+ozet()+uyari();
+ return h+'<div class="kaydir"><table><tr>'+bas.map(b=>'<th>'+b+'</th>').join('')+'</tr>'+D.bugun.map((k,i)=>'<tr><td>'+(i+1)+'</td><td>'+sil('kayitSil',k.id)+' <button data-adz="'+k.id+'">Düzelt</button></td><td>'+tr(k.tarih)+'</td><td>'+kisi(k.ad)+'</td><td>'+esc(k.islem)+durum(k)+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td><input type="number" min="0" id="u'+k.id+'" value="'+k.ucret+'"> <button data-ucret="'+k.id+'">Kaydet</button></td><td>'+tl(k.alinan)+'</td><td>'+(k.ucret?tl(k.ucret-k.alinan):'')+'</td><td><input type="number" min="0" id="a'+k.id+'" aria-label="Yeni ödeme"> <input type="date" id="d'+k.id+'" value="'+k.tarih+'" max="'+D.gun+'" aria-label="Ödeme tarihi"></td><td>'+(k.sekil?'<b>'+esc(k.sekil)+'</b> ':'')+sekilSec('s'+k.id)+' <button data-odeme="'+k.id+'">Ekle</button></td>':'')+'</tr>').join('')+'</table></div>'+ekler()+ozet()+gorusmeUyari()+uyari();
 }
 const sekilSec=id=>'<select id="'+id+'" aria-label="Ödeme şekli"><option value="">Şekil</option><option>Nakit</option><option>Kart</option><option>IBAN</option></select>';
 function toplamlar(){
@@ -177,7 +177,7 @@ function aylikTablo(){
 function paketForm(){
  return '<h2>Yeni paket</h2><p>Yalnızca aldığı hizmetlerin yanına sayı yazın.</p><form data-f="paketler"><div class="form">'+who()+(own()?field('Toplam ücret (isteğe bağlı)','ucret','number','min="0"'):'')+'</div>'+
   D.islemler.map((i,n)=>i==='ÖN GÖRÜŞME'?'':'<div class="pk"><b>'+esc(i)+'</b>'+field('Alınan','t'+n,'number','min="1"')+field('Yapılmış','y'+n,'number','min="0"')+'</div>').join('')+
-  '<p><button class="go">Paketi ekle</button></p></form>';
+  '<div class="form">'+field('Kaç dönem (ay), isteğe bağlı','donem','number','min="1" max="24"')+'</div><p><button class="go">Paketi ekle</button></p></form>';
 }
 function muhIndir(){
  const o=D.ozet,kar=o.gelir-o.gider;
@@ -227,7 +227,7 @@ function ozet(){
 }
 views.kisi=()=>'<p><button data-tab="gun">← Günlük liste</button></p><h2>'+esc(K.ad)+'</h2>'+
  K.paketler.map(p=>satir('<b>'+esc(p.islem)+'</b>','Alınan '+p.toplam+', yapılan '+p.yapilan+', kalan '+(p.toplam-p.yapilan))).join('')+
- '<h2>Geçmiş: '+K.kayitlar.length+' kayıt</h2><div class="kaydir"><table><tr><th>Tarih</th><th>Gün</th><th>İşlem</th><th>Açıklama</th>'+(own()?'<th>Ücret</th><th>Alınan</th>':'')+'</tr>'+
+ gorusmeGecmisi(K.donem)+'<h2>Geçmiş: '+K.kayitlar.length+' kayıt</h2><div class="kaydir"><table><tr><th>Tarih</th><th>Gün</th><th>İşlem</th><th>Açıklama</th>'+(own()?'<th>Ücret</th><th>Alınan</th>':'')+'</tr>'+
  K.kayitlar.map(k=>'<tr><td>'+trh(k.tarih)+'</td><td>'+new Date(k.tarih+'T12:00').toLocaleDateString('tr-TR',{weekday:'long'})+'</td><td>'+esc(k.islem)+durum(k)+'</td><td>'+esc(k.aciklama)+'</td>'+(own()?'<td>'+tl(k.ucret)+'</td><td>'+tl(k.alinan)+'</td>':'')+'</tr>').join('')+'</table></div>';
 function indir(ad,satirlar){
  const huc=v=>{let s=String(v==null?'':v);if(/^[=+@\-]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
@@ -352,6 +352,59 @@ function tekrarSor(fn,args,done,soru){
  s.querySelector('[data-vazgec]').onclick=()=>s.remove();
  document.querySelector('#view').appendChild(s);
 }
+/* Dönemler: takvim değil, yapılan seans sayısı. */
+function donemDurum(d){
+ let once=0,i=0;while(i<d.plan.length&&d.yapilan>=once+d.plan[i]){once+=d.plan[i];i++}
+ const g=d.gorusmeler.length;
+ return {metin:i<d.plan.length?(i+1)+'. dönem: '+(d.yapilan-once)+'/'+d.plan[i]+' seans':'Tüm dönemler tamamlandı',
+  bekleyen:g<d.plan.length&&d.yapilan>=d.plan.slice(0,g+1).reduce((a,b)=>a+b,0)?g+1:0};
+}
+const donemBul=ad=>(D.donemler||[]).find(d=>d.ad===ad);
+const gorusmeDugme=(ad,n)=>'<button class="go" data-gorusme="'+esc(ad)+'" data-sira="'+n+'">Görüşme yapıldı</button>';
+function donemSatiri(ad){
+ const d=donemBul(ad),ayar='<button data-donem="'+esc(ad)+'">'+(d?'Dönemleri değiştir':'Dönemlere böl')+'</button>';
+ if(!d)return '<p>'+ayar+'</p>';
+ const s=donemDurum(d);
+ return '<p><b>'+s.metin+'</b> (dönemler: '+d.plan.join(', ')+') '+ayar+'</p>'+(s.bekleyen?'<div class="uyari"><b>Görüşme zamanı: '+s.bekleyen+'. dönem bitti</b><div>'+gorusmeDugme(ad,s.bekleyen)+'</div></div>':'');
+}
+function gorusmeUyari(){
+ const l=(D.donemler||[]).map(d=>({d:d,s:donemDurum(d)})).filter(x=>x.s.bekleyen);
+ if(!l.length)return'';
+ return '<div class="uyari"><b>Görüşme zamanı</b>'+l.map(x=>'<div>'+kisi(x.d.ad)+': '+x.s.bekleyen+'. dönem bitti '+gorusmeDugme(x.d.ad,x.s.bekleyen)+'</div>').join('')+'</div>';
+}
+function gorusmeGecmisi(d){
+ if(!d)return'';
+ return '<h2>Dönemler</h2><p><b>'+donemDurum(d).metin+'</b></p>'+d.plan.map((n,i)=>{const g=d.gorusmeler[i];
+  return satir('<b>'+(i+1)+'. dönem</b>, '+n+' seans',g?'Görüşme: '+(g.tarih?trh(g.tarih):'')+(g.not?' '+esc(g.not):''):'')}).join('');
+}
+function pencere(ic){
+ document.querySelectorAll('.adz').forEach(x=>x.remove());
+ const s=document.createElement('div');s.className='adz';s.innerHTML='<div class="kutu">'+ic+'</div>';
+ document.querySelector('#view').appendChild(s);return s;
+}
+function donemPenceresi(ad){
+ const d=donemBul(ad),paket=D.paketler.concat(D.bitenler||[]).filter(p=>p.ad===ad);
+ const baz=d?d.baz:paket.filter(p=>+p.yapilan>=+p.toplam).reduce((n,p)=>n+ +p.yapilan,0);
+ const toplam=Math.max(0,paket.reduce((n,p)=>n+ +p.toplam,0)-baz);
+ let plan=d?d.plan.slice():[];
+ const s=pencere('<b></b><p>Toplam paket: '+toplam+' seans</p><label>Kaç dönem (ay) <input type="number" class="dn" min="1" max="24" value="'+(plan.length||'')+'"></label><button type="button" class="bol">Eşit böl</button><div class="dk"></div><p class="dt"></p><button type="button" class="go dkaydet">Kaydet</button>'+(d?'<button type="button" class="dsil">Dönemleri kaldır</button>':'')+'<button type="button" data-vazgec="1">Vazgeç</button>');
+ s.querySelector('b').textContent=ad+': dönemler';
+ const q=x=>s.querySelector(x),oku=()=>[...s.querySelectorAll('.dk input')].map(i=>+i.value);
+ const say=()=>{q('.dt').textContent=plan.length?'Dönemlerin toplamı: '+oku().reduce((a,b)=>a+b,0)+' seans':''};
+ const ciz=()=>{q('.dk').innerHTML=plan.map((n,i)=>'<label>'+(i+1)+'. dönem seans sayısı <input type="number" min="1" value="'+n+'"></label>').join('');say()};
+ q('.bol').onclick=()=>{const n=Math.min(24,Math.floor(+q('.dn').value),toplam);if(!(n>0))return msg('Kaç dönem olacağını yazın.');plan=Array.from({length:n},(_,i)=>Math.floor(toplam/n)+(i<toplam%n?1:0));ciz()};
+ q('.dk').oninput=say;
+ q('.dkaydet').onclick=()=>{const p=oku();if(!p.length||p.some(n=>!(n>0)))return msg('Önce dönem sayısını yazıp Eşit böl deyin, her döneme en az 1 seans olsun.');s.remove();act('donemKaydet',ad,p)};
+ if(d)q('.dsil').onclick=e=>{if(!e.target.textContent.startsWith('Eminim'))e.target.textContent='Eminim, dönemleri kaldır';else{s.remove();act('donemSil',ad)}};
+ ciz();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.donem)donemPenceresi(d.donem);
+ if(d.gorusme){const s=pencere('<b></b><label>Kısa not (isteğe bağlı) <input type="text" class="gn" maxlength="300"></label><button type="button" class="go">Görüşme yapıldı, kaydet</button><button type="button" data-vazgec="1">Vazgeç</button>');
+  s.querySelector('b').textContent=d.gorusme+': '+d.sira+'. dönem görüşmesi';
+  s.querySelector('.go').onclick=()=>{const not=s.querySelector('.gn').value;s.remove();act('gorusmeYap',d.gorusme,+d.sira,not)}}
+});
 login();
 </script>
 </body></html>
