@@ -106,7 +106,7 @@ document.addEventListener('click',e=>{
 });
 function render(){
  const tabs=[['gun','Günlük liste'],['seans','Seanslar']];if(own())tabs.push(['para','Muhasebe'],['hizmet','Hizmetler']);tabs.push(['log','Hareketler']);
- $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button> <small>sürüm 28.12 15:10</small></nav>'+
+ $('#view').innerHTML='<nav>'+tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'go':''}">${t}</button>`).join('')+'<button data-yenile="1">Yenile</button><button data-cikis="1">Çıkış</button> <small>sürüm 28.12 15:30</small></nav>'+
  `<datalist id="names">${Object.keys(D.isimler).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`+views[tab]();
 }
 document.addEventListener('submit',e=>{
@@ -383,7 +383,8 @@ function donemSatiri(ad){
   return '<tr><td><b>'+(n+1)+'. dönem</b> <button data-donem="'+esc(ad)+'" data-sira="'+(n+1)+'">Düzelt</button></td>'+h.map(i=>'<td>'+(p[i]?s.satir[n][i]+' / '+p[i]:'')+'</td>').join('')+
   '<td>'+(g?(g.tarih?trh(g.tarih):'Önceden')+(g.not&&g.tarih?' '+esc(g.not):''):s.bekleyen===n+1?gorusmeDugme(ad,n+1):'')+'</td></tr>'}).join('')+
   (h.some(i=>kalanDonem(top,d,i)>0)?'<tr><td>Döneme yazılmayan</td>'+h.map(i=>'<td>'+Math.max(0,kalanDonem(top,d,i))+'</td>').join('')+'<td></td></tr>':'');
- return t+'</table></div><p><button class="go" data-donem="'+esc(ad)+'">+ Dönem ekle</button></p>';
+ const fazla=h.filter(i=>kalanDonem(top,d,i)<0).map(i=>'<div>'+esc(i)+': dönemlere '+(top[i]-kalanDonem(top,d,i))+' seans yazılmış, toplam '+top[i]+'. '+(-kalanDonem(top,d,i))+' fazla.</div>').join('');
+ return t+'</table></div>'+(fazla?'<div class="uyari"><b>Dikkat: dönemler toplamı geçiyor. "Düzelt" ile azaltın.</b>'+fazla+'</div>':'')+'<p><button class="go" data-donem="'+esc(ad)+'">+ Dönem ekle</button></p>';
 }
 function gorusmeUyari(){
  const l=(D.donemler||[]).map(d=>({d:d,s:donemDurum(d)})).filter(x=>x.s.bekleyen);
@@ -406,9 +407,13 @@ function donemPenceresi(ad,sira){
  const d=donemBul(ad),top=donemToplam(ad),h=Object.keys(top),say=d?d.plan.length:0,yeni=!sira,n=sira||say+1;
  const deger=i=>{if(!yeni)return d.plan[n-1][i]||'';if(!say)return'';return Math.min(d.plan[say-1][i]||0,Math.max(0,kalanDonem(top,d,i)))||''};
  const s=pencere('<b></b>'+h.map(i=>'<label>'+esc(i)+' <small>(boşta '+Math.max(0,kalanDonem(top,d,i,yeni?-1:n-1))+' seans)</small> <input type="number" min="0" data-is="'+esc(i)+'" value="'+deger(i)+'"></label>').join('')+
-  '<button type="button" class="go dkaydet">Kaydet</button>'+(!yeni&&n===say?'<button type="button" class="dsil">Bu dönemi sil</button>':'')+'<button type="button" data-vazgec="1">Vazgeç</button>');
+  '<p class="du" role="alert" style="color:#a5400f;font-weight:600"></p><button type="button" class="go dkaydet">Kaydet</button>'+(!yeni&&n===say?'<button type="button" class="dsil">Bu dönemi sil</button>':'')+'<button type="button" data-vazgec="1">Vazgeç</button>');
  s.querySelector('b').textContent=ad+': '+n+'. dönem';
- s.querySelector('.dkaydet').onclick=()=>{const k={};s.querySelectorAll('[data-is]').forEach(x=>{if(+x.value>0)k[x.dataset.is]=+x.value});
+ const asan=()=>[...s.querySelectorAll('[data-is]')].map(x=>{const i=x.dataset.is,bos=Math.max(0,kalanDonem(top,d,i,yeni?-1:n-1)),eski=yeni?0:d.plan[n-1][i]||0;
+  return +x.value>bos&&+x.value>eski?i+': en fazla '+bos+' seans yazabilirsiniz (toplam '+top[i]+').':''}).filter(Boolean).join(' ');
+ const uyar=()=>{const m=asan();s.querySelector('.du').textContent=m?'Toplamı geçiyor. '+m:''};
+ s.addEventListener('input',uyar);uyar();
+ s.querySelector('.dkaydet').onclick=()=>{if(asan())return uyar();const k={};s.querySelectorAll('[data-is]').forEach(x=>{if(+x.value>0)k[x.dataset.is]=+x.value});
   if(!Object.keys(k).length)return msg('En az bir hizmete seans sayısı yazın.');s.remove();act('donemKaydet',ad,n,k,yeni)};
  const sil=s.querySelector('.dsil');
  if(sil)sil.onclick=()=>{if(!sil.textContent.startsWith('Eminim'))sil.textContent='Eminim, bu dönemi sil';else{s.remove();act('donemSil',ad,n)}};
